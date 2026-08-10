@@ -1,0 +1,256 @@
+html {
+    min-height: 100%;
+}
+
+body {
+    min-height: 100vh;
+    color: #344054;
+    background-color: #f8fafc;
+}
+
+main {
+    min-height: calc(100vh - 150px);
+}
+
+.card {
+    border: 0;
+    border-radius: .7rem;
+    box-shadow: 0 .2rem .8rem rgba(16, 24, 40, .06);
+}
+
+.card:hover {
+    box-shadow: 0 .45rem 1.15rem rgba(16, 24, 40, .09);
+}
+
+footer {
+    background-color: #fff;
+}
+
+.indicador-card {
+    border-left: 4px solid #e78a2c;
+}
+
+.navbar.bg-dark {
+    background: #1f2937 !important;
+    border-bottom: 3px solid #e78a2c;
+}
+
+.navbar-brand {
+    font-weight: 700;
+    letter-spacing: -.015em;
+}
+
+.navbar .nav-link:hover,
+.navbar .nav-link:focus {
+    color: #ffd5a5 !important;
+}
+
+.btn-primary {
+    border-color: #d97716;
+    background-color: #e78327;
+    box-shadow: 0 .15rem .35rem rgba(217, 119, 22, .18);
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active {
+    border-color: #b95f0d !important;
+    background-color: #c96c16 !important;
+    box-shadow: 0 .22rem .5rem rgba(185, 95, 13, .23) !important;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: #e9a15b;
+    box-shadow: 0 0 0 .2rem rgba(231, 138, 44, .16);
+}
+
+.cargando {
+    position: fixed;
+    z-index: 1050;
+    top: 1rem;
+    right: 1rem;
+    padding: .65rem 1rem;
+    color: #fff;
+    background: rgba(33, 37, 41, .92);
+    border-radius: .35rem;
+    box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .2);
+}
+
+.grid-seguimiento {
+    font-size: .875rem;
+    color: #344054;
+}
+
+.grid-seguimiento > thead > tr > th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: .75rem .7rem;
+    color: #fff;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .035em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    background-color: #1f2937;
+    border-bottom: 0;
+}
+
+.grid-seguimiento > tbody > tr > td {
+    padding: .72rem .7rem;
+    vertical-align: middle;
+    border-color: #edf0f3;
+}
+
+.grid-seguimiento > tbody > tr:hover > td {
+    background-color: #f1f6fd;
+}
+
+.grid-seguimiento > tbody > tr > td:nth-child(1),
+.grid-seguimiento > tbody > tr > td:nth-child(2),
+.grid-seguimiento > tbody > tr > td:nth-child(3),
+.grid-seguimiento > tbody > tr > td:nth-child(6),
+.grid-seguimiento > tbody > tr > td:nth-child(7),
+.grid-seguimiento > tbody > tr > td:nth-child(8) {
+    text-align: center;
+}
+
+.grid-seguimiento > tbody > tr > td:last-child {
+    font-weight: 600;
+}
+
+.grid-seguimiento > thead > tr > th:nth-child(1),
+.grid-seguimiento > thead > tr > th:nth-child(2),
+.grid-seguimiento > thead > tr > th:nth-child(3),
+.grid-seguimiento > thead > tr > th:nth-child(6),
+.grid-seguimiento > thead > tr > th:nth-child(7),
+.grid-seguimiento > thead > tr > th:nth-child(8),
+.grid-seguimiento > tbody > tr > td:nth-child(1),
+.grid-seguimiento > tbody > tr > td:nth-child(2),
+.grid-seguimiento > tbody > tr > td:nth-child(3),
+.grid-seguimiento > tbody > tr > td:nth-child(6),
+.grid-seguimiento > tbody > tr > td:nth-child(7),
+.grid-seguimiento > tbody > tr > td:nth-child(8) {
+    text-align: center;
+    white-space: nowrap;
+}
+
+.grid-seguimiento > tbody > tr > td:nth-child(4),
+.grid-seguimiento > tbody > tr > td:nth-child(12),
+.grid-seguimiento > tbody > tr > td:nth-child(13),
+.grid-seguimiento > tbody > tr > td:nth-child(14) {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: .82rem;
+    white-space: nowrap;
+}
+
+.grid-seguimiento > thead > tr > th:nth-child(5),
+.grid-seguimiento > tbody > tr > td:nth-child(5) {
+    min-width: 12rem;
+}
+
+.grid-seguimiento > tbody > tr > td:nth-child(5) {
+    font-weight: 600;
+}
+
+.grid-seguimiento > thead > tr > th:nth-child(9),
+.grid-seguimiento > thead > tr > th:nth-child(10),
+.grid-seguimiento > tbody > tr > td:nth-child(9),
+.grid-seguimiento > tbody > tr > td:nth-child(10) {
+    min-width: 8.5rem;
+}
+
+.grid-seguimiento .estado-col {
+    min-width: 7.5rem;
+    font-size: .78rem;
+    font-weight: 700;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.grid-seguimiento .estado-sin-pedido { color: #667085; }
+.grid-seguimiento .estado-con-pedido { color: #175cd3; }
+.grid-seguimiento .estado-remitido { color: #9a6700; }
+.grid-seguimiento .estado-entregado { color: #027a48; }
+
+/* Grillas extensas: se desplazan dentro de su tarjeta y no deforman la página. */
+.grid-contenedor {
+    max-height: 68vh;
+    overflow: auto;
+    border: 1px solid #e4e7ec;
+    border-radius: .7rem;
+    background: #fff;
+    scrollbar-color: #e78327 #f2f4f7;
+}
+
+.grid-contenedor > table {
+    min-width: 1320px;
+    margin-bottom: 0;
+}
+
+.grid-contenedor > table > thead > tr > th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    vertical-align: middle;
+    box-shadow: inset 0 -1px 0 #d0d5dd;
+}
+
+.grid-turnos {
+    font-size: .875rem;
+    color: #344054;
+}
+
+.grid-turnos > thead > tr > th {
+    padding: .75rem .7rem;
+    color: #fff;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    white-space: normal;
+    background: #1f2937;
+    border-bottom: 0;
+}
+
+.grid-turnos > tbody > tr > td {
+    padding: .72rem .7rem;
+    vertical-align: middle;
+    border-color: #edf0f3;
+}
+
+.grid-turnos > tbody > tr > td:nth-child(1) { min-width: 11rem; max-width: 13rem; }
+.grid-turnos > tbody > tr > td:nth-child(2),
+.grid-turnos > tbody > tr > td:nth-child(8) { white-space: nowrap; }
+.grid-turnos > tbody > tr > td:nth-child(3) { min-width: 11rem; font-weight: 600; }
+.grid-turnos > tbody > tr > td:nth-child(4),
+.grid-turnos > tbody > tr > td:nth-child(5) { min-width: 8rem; }
+.grid-turnos > tbody > tr > td:nth-child(6) { min-width: 7.5rem; }
+.grid-turnos > tbody > tr > td:nth-child(7) { min-width: 7.5rem; white-space: nowrap; }
+.grid-turnos > tbody > tr > td:nth-child(9),
+.grid-turnos > tbody > tr > td:nth-child(10),
+.grid-turnos > tbody > tr > td:nth-child(11) { min-width: 7.5rem; }
+.grid-turnos .form-select { min-width: 6.75rem; }
+
+.grid-contenedor .pagination-container {
+    position: sticky;
+    left: 0;
+    background: #fff;
+}
+
+@media (max-width: 767.98px) {
+    .grid-seguimiento {
+        font-size: .8rem;
+    }
+
+    .grid-seguimiento > thead > tr > th,
+    .grid-seguimiento > tbody > tr > td {
+        padding: .6rem .55rem;
+    }
+
+    .grid-contenedor {
+        max-height: 62vh;
+        border-radius: .45rem;
+    }
+}

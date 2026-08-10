@@ -1,0 +1,37 @@
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Build outputs and restored packages
+[Bb]in/
+[Oo]bj/
+packages/
+TestResults/
+
+# Local analysis artifacts
+.spreadsheet-analysis/
+
+# Local configuration and deployment credentials
+SeguimientoCiclos/Web.config
+SeguimientoCiclos/Properties/PublishProfiles/
+*.publishsettings
+*.pubxml.user
+
+# Generated deployment packages and database backups
+Publicacion/
+*.zip
+*.bak
+*.dacpac
+
+# Local databases and logs
+*.mdf
+*.ldf
+*.db
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db

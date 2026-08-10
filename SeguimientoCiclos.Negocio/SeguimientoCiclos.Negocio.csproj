@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildToolsPath)\Microsoft.Common.props" Condition="Exists('$(MSBuildToolsPath)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{3B4943CD-2EC7-455D-BA38-C53AC54DCE72}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>SeguimientoCiclos.Negocio</RootNamespace>
+    <AssemblyName>SeguimientoCiclos.Negocio</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="NPOI">
+      <Version>2.7.5</Version>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="CicloNegocio.cs" />
+    <Compile Include="ImportacionPlanificacionNegocio.cs" />
+    <Compile Include="ImportacionPedidosNegocio.cs" />
+    <Compile Include="ImportacionTurnosNegocio.cs" />
+    <Compile Include="ProgramaNegocio.cs" />
+    <Compile Include="TurnoNegocio.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SeguimientoCiclos.Datos\SeguimientoCiclos.Datos.csproj">
+      <Project>{8CF74F50-43E9-4B67-A7E3-63A9595257E2}</Project>
+      <Name>SeguimientoCiclos.Datos</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\SeguimientoCiclos.Dominio\SeguimientoCiclos.Dominio.csproj">
+      <Project>{E1C07D9A-6D86-4B17-AD5D-0A35BE68A9E1}</Project>
+      <Name>SeguimientoCiclos.Dominio</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

@@ -1,0 +1,56 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.37027.9 d17.14
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SeguimientoCiclos", "SeguimientoCiclos\SeguimientoCiclos.csproj", "{ACC52525-5689-419E-A0F7-D7FCFAE3DD0C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SeguimientoCiclos.Dominio", "SeguimientoCiclos.Dominio\SeguimientoCiclos.Dominio.csproj", "{E1C07D9A-6D86-4B17-AD5D-0A35BE68A9E1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SeguimientoCiclos.Datos", "SeguimientoCiclos.Datos\SeguimientoCiclos.Datos.csproj", "{8CF74F50-43E9-4B67-A7E3-63A9595257E2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SeguimientoCiclos.Negocio", "SeguimientoCiclos.Negocio\SeguimientoCiclos.Negocio.csproj", "{3B4943CD-2EC7-455D-BA38-C53AC54DCE72}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "BaseDatos", "BaseDatos", "{A4061109-B7A8-4F67-9FF4-C6BD182A9E22}"
+	ProjectSection(SolutionItems) = preProject
+		BaseDatos\001_EstructuraInicial.sql = BaseDatos\001_EstructuraInicial.sql
+		BaseDatos\002_CicloSinNombre.sql = BaseDatos\002_CicloSinNombre.sql
+		BaseDatos\003_PadronApm.sql = BaseDatos\003_PadronApm.sql
+		BaseDatos\004_SeguimientoPedidos.sql = BaseDatos\004_SeguimientoPedidos.sql
+		BaseDatos\005_RecargaPedidos.sql = BaseDatos\005_RecargaPedidos.sql
+		BaseDatos\006_PlanificacionPersistida.sql = BaseDatos\006_PlanificacionPersistida.sql
+		BaseDatos\007_CapacidadFijaYFeriadosArgentina2026.sql = BaseDatos\007_CapacidadFijaYFeriadosArgentina2026.sql
+		BaseDatos\008_Turnos.sql = BaseDatos\008_Turnos.sql
+		BaseDatos\009_SoloBetaYCiclosVigentes.sql = BaseDatos\009_SoloBetaYCiclosVigentes.sql
+	EndProjectSection
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{ACC52525-5689-419E-A0F7-D7FCFAE3DD0C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{ACC52525-5689-419E-A0F7-D7FCFAE3DD0C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{ACC52525-5689-419E-A0F7-D7FCFAE3DD0C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{ACC52525-5689-419E-A0F7-D7FCFAE3DD0C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E1C07D9A-6D86-4B17-AD5D-0A35BE68A9E1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E1C07D9A-6D86-4B17-AD5D-0A35BE68A9E1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E1C07D9A-6D86-4B17-AD5D-0A35BE68A9E1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E1C07D9A-6D86-4B17-AD5D-0A35BE68A9E1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8CF74F50-43E9-4B67-A7E3-63A9595257E2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8CF74F50-43E9-4B67-A7E3-63A9595257E2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8CF74F50-43E9-4B67-A7E3-63A9595257E2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8CF74F50-43E9-4B67-A7E3-63A9595257E2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3B4943CD-2EC7-455D-BA38-C53AC54DCE72}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3B4943CD-2EC7-455D-BA38-C53AC54DCE72}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3B4943CD-2EC7-455D-BA38-C53AC54DCE72}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3B4943CD-2EC7-455D-BA38-C53AC54DCE72}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {29A58D60-A947-4565-9787-B6036816A782}
+	EndGlobalSection
+EndGlobal

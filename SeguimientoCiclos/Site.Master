@@ -1,0 +1,50 @@
+<%@ Master Language="C#" AutoEventWireup="true" CodeBehind="Site.Master.cs" Inherits="SeguimientoCiclos.SiteMaster" %>
+<!DOCTYPE html>
+<html lang="es">
+<head runat="server">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title><%: Page.Title %> - Seguimiento de Ciclos</title>
+    <link href="<%: ResolveUrl("~/Content/bootstrap.min.css") %>" rel="stylesheet" />
+    <link href="<%: ResolveUrl("~/Content/Site.css") %>" rel="stylesheet" />
+    <asp:ContentPlaceHolder ID="HeadContent" runat="server" />
+</head>
+<body>
+    <form id="formPrincipal" runat="server">
+        <asp:ScriptManager ID="gestorScripts" runat="server" />
+        <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+            <div class="container">
+                <asp:HyperLink ID="lnkMarca" runat="server" CssClass="navbar-brand" NavigateUrl="~/Inicio.aspx">Seguimiento de Ciclos</asp:HyperLink>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navegacionPrincipal"
+                    aria-controls="navegacionPrincipal" aria-expanded="false" aria-label="Mostrar navegación">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div id="navegacionPrincipal" class="collapse navbar-collapse">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                        <li class="nav-item"><asp:HyperLink ID="lnkSeguimiento" runat="server" CssClass="nav-link" NavigateUrl="~/Seguimiento.aspx">Seguimiento</asp:HyperLink></li>
+                        <li class="nav-item"><asp:HyperLink ID="lnkTurnos" runat="server" CssClass="nav-link" NavigateUrl="~/Turnos.aspx">Turnos</asp:HyperLink></li>
+                        <li class="nav-item"><asp:HyperLink ID="lnkImportar" runat="server" CssClass="nav-link" NavigateUrl="~/ImportarPedidos.aspx">Importar</asp:HyperLink></li>
+                        <li class="nav-item"><asp:HyperLink ID="lnkCiclos" runat="server" CssClass="nav-link" NavigateUrl="~/Ciclos.aspx">Ciclos</asp:HyperLink></li>
+                    </ul>
+                    <ul class="navbar-nav ms-auto align-items-lg-center">
+                        <li id="pnlUsuario" runat="server" class="nav-item ms-lg-3">
+                            <span class="navbar-text small"><asp:Label ID="lblUsuario" runat="server" /></span>
+                        </li>
+                        <li id="pnlSalir" runat="server" class="nav-item">
+                            <a class="nav-link" href="<%: ResolveUrl("~/CerrarSesion.aspx") %>">Salir</a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+        <main class="container py-4">
+            <asp:ContentPlaceHolder ID="MainContent" runat="server" />
+        </main>
+        <footer class="border-top py-3 mt-4">
+            <div class="container text-muted">Seguimiento de Ciclos</div>
+        </footer>
+    </form>
+    <script src="<%: ResolveUrl("~/Scripts/bootstrap.bundle.min.js") %>"></script>
+    <asp:ContentPlaceHolder ID="ScriptsContent" runat="server" />
+</body>
+</html>
