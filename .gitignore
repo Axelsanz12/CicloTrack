@@ -15,7 +15,7 @@ TestResults/
 .spreadsheet-analysis/
 
 # Local configuration and deployment credentials
-SeguimientoCiclos/Web.config
+SeguimientoCiclos/App_Data/seguridad.config
 SeguimientoCiclos/Properties/PublishProfiles/
 *.publishsettings
 *.pubxml.user

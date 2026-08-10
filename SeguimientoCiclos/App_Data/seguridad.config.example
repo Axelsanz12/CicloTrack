@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copiar como seguridad.config y completar con valores propios del ambiente. -->
+<appSettings>
+  <add key="Seguridad.Admin.Usuario" value="" />
+  <add key="Seguridad.Admin.PasswordHash" value="" />
+  <add key="Seguridad.Invitado.Usuario" value="" />
+  <add key="Seguridad.Invitado.PasswordHash" value="" />
+</appSettings>
