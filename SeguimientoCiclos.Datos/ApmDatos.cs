@@ -82,7 +82,7 @@ namespace SeguimientoCiclos.Datos
             }
         }
 
-        private static void Guardar(
+        private static int Guardar(
             int programaId,
             Apm apm,
             SqlConnection conexion,
@@ -99,7 +99,8 @@ namespace SeguimientoCiclos.Datos
                 "ClienteCodigo,Fantasia,SucursalDestino,TiempoEntregaHoras,FrecuenciaEntrega,Analista,Activo) " +
                 "VALUES (@ProgramaId,@DiaPreparacion,@ZonaPais,@CodigoPostal,@ZonaAmba,@Provincia," +
                 "@Localidad,@ClienteCodigo,@Fantasia,@SucursalDestino,@TiempoEntregaHoras," +
-                "@FrecuenciaEntrega,@Analista,1);";
+                "@FrecuenciaEntrega,@Analista,1); " +
+                "SELECT Id FROM dbo.Apm WHERE ProgramaId=@ProgramaId AND ClienteCodigo=@ClienteCodigo;";
 
             using (SqlCommand comando = new SqlCommand(consulta, conexion, transaccion))
             {
@@ -115,6 +116,83 @@ namespace SeguimientoCiclos.Datos
                 AgregarTexto(comando, "@SucursalDestino", 100, apm.SucursalDestino);
                 comando.Parameters.Add("@TiempoEntregaHoras", SqlDbType.Int).Value =
                     apm.TiempoEntregaHoras;
+                AgregarTexto(comando, "@FrecuenciaEntrega", 250, apm.FrecuenciaEntrega);
+                AgregarTexto(comando, "@Analista", 150, apm.Analista);
+                return Convert.ToInt32(comando.ExecuteScalar());
+            }
+        }
+
+        // La planificaciÃ³n se guarda como una foto del ciclo seleccionado;
+        // no modifica los ciclos anteriores ni los otros ciclos activos.
+        public void ReemplazarPadronDelCiclo(int programaId, int cicloId, IList<Apm> apms)
+        {
+            using (SqlConnection conexion = accesoDatos.CrearConexion())
+            {
+                conexion.Open();
+                using (SqlTransaction transaccion = conexion.BeginTransaction())
+                {
+                    try
+                    {
+                        const string validar = @"
+                            IF NOT EXISTS (SELECT 1 FROM dbo.Ciclos WHERE Id=@CicloId AND ProgramaId=@ProgramaId)
+                                THROW 50001, 'El ciclo seleccionado no corresponde al programa.', 1;
+                            IF EXISTS (SELECT 1 FROM dbo.Pedidos WHERE CicloId=@CicloId)
+                                THROW 50002, 'No se puede reemplazar la planificaciÃ³n de un ciclo que ya tiene recetas. Cree un ciclo nuevo para conservar el histÃ³rico.', 1;";
+                        using (SqlCommand comando = new SqlCommand(validar, conexion, transaccion))
+                        {
+                            comando.Parameters.Add("@ProgramaId", SqlDbType.Int).Value = programaId;
+                            comando.Parameters.Add("@CicloId", SqlDbType.Int).Value = cicloId;
+                            comando.ExecuteNonQuery();
+                        }
+
+                        using (SqlCommand borrar = new SqlCommand(
+                            "DELETE FROM dbo.CicloApm WHERE CicloId=@CicloId;", conexion, transaccion))
+                        {
+                            borrar.Parameters.Add("@CicloId", SqlDbType.Int).Value = cicloId;
+                            borrar.ExecuteNonQuery();
+                        }
+
+                        foreach (Apm apm in apms)
+                        {
+                            int apmId = Guardar(programaId, apm, conexion, transaccion);
+                            InsertarEnCiclo(cicloId, apmId, apm, conexion, transaccion);
+                        }
+
+                        transaccion.Commit();
+                    }
+                    catch
+                    {
+                        transaccion.Rollback();
+                        throw;
+                    }
+                }
+            }
+        }
+
+        private static void InsertarEnCiclo(int cicloId, int apmId, Apm apm,
+            SqlConnection conexion, SqlTransaction transaccion)
+        {
+            const string consulta = @"
+                INSERT dbo.CicloApm
+                    (CicloId,ApmId,DiaPreparacion,ZonaPais,CodigoPostal,ZonaAmba,Provincia,Localidad,
+                     ClienteCodigo,Fantasia,SucursalDestino,TiempoEntregaHoras,FrecuenciaEntrega,Analista)
+                VALUES
+                    (@CicloId,@ApmId,@DiaPreparacion,@ZonaPais,@CodigoPostal,@ZonaAmba,@Provincia,@Localidad,
+                     @ClienteCodigo,@Fantasia,@SucursalDestino,@TiempoEntregaHoras,@FrecuenciaEntrega,@Analista);";
+            using (SqlCommand comando = new SqlCommand(consulta, conexion, transaccion))
+            {
+                comando.Parameters.Add("@CicloId", SqlDbType.Int).Value = cicloId;
+                comando.Parameters.Add("@ApmId", SqlDbType.Int).Value = apmId;
+                comando.Parameters.Add("@DiaPreparacion", SqlDbType.Int).Value = apm.DiaPreparacion;
+                AgregarTexto(comando, "@ZonaPais", 50, apm.ZonaPais);
+                AgregarTexto(comando, "@CodigoPostal", 10, apm.CodigoPostal);
+                AgregarTexto(comando, "@ZonaAmba", 50, apm.ZonaAmba);
+                AgregarTexto(comando, "@Provincia", 100, apm.Provincia);
+                AgregarTexto(comando, "@Localidad", 150, apm.Localidad);
+                AgregarTexto(comando, "@ClienteCodigo", 30, apm.ClienteCodigo);
+                AgregarTexto(comando, "@Fantasia", 200, apm.Fantasia);
+                AgregarTexto(comando, "@SucursalDestino", 100, apm.SucursalDestino);
+                comando.Parameters.Add("@TiempoEntregaHoras", SqlDbType.Int).Value = apm.TiempoEntregaHoras;
                 AgregarTexto(comando, "@FrecuenciaEntrega", 250, apm.FrecuenciaEntrega);
                 AgregarTexto(comando, "@Analista", 150, apm.Analista);
                 comando.ExecuteNonQuery();

@@ -7,6 +7,7 @@
     <title><%: Page.Title %> - Seguimiento de Ciclos</title>
     <link href="<%: ResolveUrl("~/Content/bootstrap.min.css") %>" rel="stylesheet" />
     <link href="<%: ResolveUrl("~/Content/Site.css") %>" rel="stylesheet" />
+    <link href="<%: ResolveUrl("~/Content/Indicadores.css?v=20260813") %>" rel="stylesheet" />
     <asp:ContentPlaceHolder ID="HeadContent" runat="server" />
 </head>
 <body>
@@ -22,7 +23,7 @@
                 <div id="navegacionPrincipal" class="collapse navbar-collapse">
                     <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                         <li class="nav-item"><asp:HyperLink ID="lnkSeguimiento" runat="server" CssClass="nav-link" NavigateUrl="~/Seguimiento.aspx">Seguimiento</asp:HyperLink></li>
-                        <li class="nav-item"><asp:HyperLink ID="lnkTurnos" runat="server" CssClass="nav-link" NavigateUrl="~/Turnos.aspx">Turnos</asp:HyperLink></li>
+                        <li class="nav-item"><asp:HyperLink ID="lnkIndicadores" runat="server" CssClass="nav-link" NavigateUrl="~/Indicadores.aspx">Indicadores</asp:HyperLink></li>
                         <li class="nav-item"><asp:HyperLink ID="lnkImportar" runat="server" CssClass="nav-link" NavigateUrl="~/ImportarPedidos.aspx">Importar</asp:HyperLink></li>
                         <li class="nav-item"><asp:HyperLink ID="lnkCiclos" runat="server" CssClass="nav-link" NavigateUrl="~/Ciclos.aspx">Ciclos</asp:HyperLink></li>
                     </ul>

@@ -21,17 +21,6 @@
         </asp:Panel>
         <div class="col-md-6">
             <div class="card h-100 shadow-sm"><div class="card-body">
-                <h2 class="h5">Turnos</h2>
-                <p class="card-text text-muted">
-                    Organizá turnos por analista, APM y frecuencia de entrega.
-                </p>
-                <a class="btn btn-primary" href="Turnos.aspx">
-                    Ir a Turnos
-                </a>
-            </div></div>
-        </div>
-        <div class="col-md-6">
-            <div class="card h-100 shadow-sm"><div class="card-body">
                 <h2 class="h5">Importar</h2>
                 <p class="card-text text-muted">
                     Cargá y validá la planificación, recetas y guías de Beta.

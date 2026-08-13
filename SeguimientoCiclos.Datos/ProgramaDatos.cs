@@ -19,7 +19,7 @@ namespace SeguimientoCiclos.Datos
             const string consulta =
                 "SELECT Id, Nombre, Activo " +
                 "FROM dbo.Programas " +
-                "WHERE Activo = 1 AND Nombre = N'Beta' " +
+                "WHERE Activo = 1 AND Nombre IN (N'Beta', N'Austral') " +
                 "ORDER BY Nombre;";
 
             DataTable tabla = accesoDatos.EjecutarConsulta(consulta);

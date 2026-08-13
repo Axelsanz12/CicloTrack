@@ -33,7 +33,9 @@ namespace SeguimientoCiclos.Datos
                     ELSE CA.Analista
                 END AS Analista,
                 P.NumeroPedidoMulti,
+                P.PedidoNumero AS Pedido,
                 P.Remito,
+                P.FechaRemito,
                 P.NumeroEntrega,
                 P.EstadoRemito,
                 P.EstadoGuia,
@@ -74,6 +76,23 @@ namespace SeguimientoCiclos.Datos
                         @Entrega = 'Pendiente'
                         AND UPPER(LTRIM(RTRIM(ISNULL(P.EstadoGuia, '')))) <> 'E'
                     )
+                )
+                AND
+                (
+                    @NumeroPedido = ''
+                    OR CHARINDEX(@NumeroPedido, ISNULL(P.NumeroPedidoMulti, '')) > 0
+                    OR CHARINDEX(@NumeroPedido, ISNULL(P.PedidoNumero, '')) > 0
+                )
+                AND
+                (
+                    @NumeroGuia = ''
+                    OR CHARINDEX(@NumeroGuia, ISNULL(P.Remito, '')) > 0
+                )
+                AND
+                (
+                    @GuiaGestionada = ''
+                    OR (@GuiaGestionada = 'Con' AND NULLIF(LTRIM(RTRIM(P.NumeroEntrega)), '') IS NOT NULL)
+                    OR (@GuiaGestionada = 'Sin' AND NULLIF(LTRIM(RTRIM(P.NumeroEntrega)), '') IS NULL)
                 )
             ORDER BY
                 CASE WHEN P.OrdenPlanificacion IS NULL THEN 1 ELSE 0 END,
@@ -163,8 +182,11 @@ namespace SeguimientoCiclos.Datos
             }
         }
 
-        public void Replanificar(int cicloId, string usuario)
+        public void Replanificar(int cicloId, string usuario, int diasPlanificacion)
         {
+            if (diasPlanificacion < 1 || diasPlanificacion > 365)
+                throw new ArgumentException("La cantidad de días debe estar entre 1 y 365.");
+
             using (SqlConnection conexion = accesoDatos.CrearConexion())
             {
                 conexion.Open();
@@ -173,13 +195,18 @@ namespace SeguimientoCiclos.Datos
                 {
                     try
                     {
+                        int capacidad = CalcularCapacidadParaDias(
+                            cicloId, diasPlanificacion, conexion, transaccion);
+
                         using (SqlCommand comando = new SqlCommand(
-                            "UPDATE dbo.Ciclos SET CapacidadDiaria = 18 WHERE Id = @CicloId;",
+                            "UPDATE dbo.Ciclos SET CapacidadDiaria = @Capacidad WHERE Id = @CicloId;",
                             conexion,
                             transaccion))
                         {
                             comando.Parameters.Add("@CicloId", SqlDbType.Int)
                                 .Value = cicloId;
+                            comando.Parameters.Add("@Capacidad", SqlDbType.Int)
+                                .Value = capacidad;
 
                             if (comando.ExecuteNonQuery() == 0)
                             {
@@ -191,7 +218,7 @@ namespace SeguimientoCiclos.Datos
                         GenerarPlanificacion(
                             cicloId,
                             usuario,
-                            "Replanificación manual",
+                            "Replanificación en " + diasPlanificacion + " día(s)",
                             true,
                             conexion,
                             transaccion);
@@ -207,11 +234,86 @@ namespace SeguimientoCiclos.Datos
             }
         }
 
+        private static int CalcularCapacidadParaDias(
+            int cicloId,
+            int diasPlanificacion,
+            SqlConnection conexion,
+            SqlTransaction transaccion)
+        {
+            const string consulta = @"
+                ;WITH Cantidades AS
+                (
+                    SELECT PedidoId, SUM(Cantidad) AS CantidadTotal
+                    FROM dbo.PedidoDetalles
+                    GROUP BY PedidoId
+                ),
+                PedidosOrdenados AS
+                (
+                    SELECT
+                        COALESCE(NULLIF(UPPER(LTRIM(RTRIM(CA.Fantasia))), N''),
+                                 N'CLIENTE-' + ISNULL(CA.ClienteCodigo, N'SIN-CODIGO')) AS Grupo,
+                        ROW_NUMBER() OVER
+                        (
+                            ORDER BY CA.TiempoEntregaHoras DESC,
+                                     ISNULL(P.CantidadLineas, 0) DESC,
+                                     ISNULL(C.CantidadTotal, 0) DESC,
+                                     P.NumeroPedidoMulti ASC
+                        ) AS PrioridadOriginal
+                    FROM dbo.Pedidos P
+                    INNER JOIN dbo.CicloApm CA ON CA.Id = P.CicloApmId
+                    LEFT JOIN Cantidades C ON C.PedidoId = P.Id
+                    WHERE P.CicloId = @CicloId
+                )
+                SELECT COUNT(1) AS CantidadPedidos
+                FROM PedidosOrdenados
+                GROUP BY Grupo
+                ORDER BY MIN(PrioridadOriginal);";
+
+            IList<int> grupos = new List<int>();
+            using (SqlCommand comando = new SqlCommand(consulta, conexion, transaccion))
+            {
+                comando.Parameters.Add("@CicloId", SqlDbType.Int).Value = cicloId;
+                using (SqlDataReader lector = comando.ExecuteReader())
+                    while (lector.Read()) grupos.Add(lector.GetInt32(0));
+            }
+
+            if (grupos.Count == 0)
+                throw new InvalidOperationException(
+                    "No hay pedidos cargados para replanificar este ciclo.");
+
+            int total = 0;
+            int mayorGrupo = 0;
+            foreach (int grupo in grupos)
+            {
+                total += grupo;
+                if (grupo > mayorGrupo) mayorGrupo = grupo;
+            }
+
+            int capacidadInicial = Math.Max(
+                mayorGrupo,
+                (int)Math.Ceiling((double)total / diasPlanificacion));
+            for (int capacidad = capacidadInicial; capacidad <= total; capacidad++)
+            {
+                int dia = 1;
+                int ocupacion = 0;
+                foreach (int grupo in grupos)
+                {
+                    if (ocupacion + grupo <= capacidad) ocupacion += grupo;
+                    else { dia++; ocupacion = grupo; }
+                }
+                if (dia <= diasPlanificacion) return capacidad;
+            }
+            return total;
+        }
+
         public DataTable ListarSeguimiento(
             int cicloId,
             int? diaPlanificado,
             string filtroRemito,
-            string filtroEntrega)
+            string filtroEntrega,
+            string numeroPedido,
+            string numeroGuia,
+            string filtroGuiaGestionada)
         {
             return accesoDatos.EjecutarConsulta(
                 ConsultaSeguimiento,
@@ -229,6 +331,18 @@ namespace SeguimientoCiclos.Datos
                 new SqlParameter("@Entrega", SqlDbType.NVarChar, 10)
                 {
                     Value = filtroEntrega ?? string.Empty
+                },
+                new SqlParameter("@NumeroPedido", SqlDbType.NVarChar, 50)
+                {
+                    Value = (numeroPedido ?? string.Empty).Trim()
+                },
+                new SqlParameter("@NumeroGuia", SqlDbType.NVarChar, 50)
+                {
+                    Value = (numeroGuia ?? string.Empty).Trim()
+                },
+                new SqlParameter("@GuiaGestionada", SqlDbType.NVarChar, 10)
+                {
+                    Value = filtroGuiaGestionada ?? string.Empty
                 });
         }
 
@@ -244,6 +358,34 @@ namespace SeguimientoCiclos.Datos
             return accesoDatos.EjecutarConsulta(
                 consulta,
                 new SqlParameter("@CicloId", SqlDbType.Int) { Value = cicloId });
+        }
+
+        public DateTime? ObtenerFinPlanificacion(int cicloId)
+        {
+            object resultado = accesoDatos.EjecutarEscalar(
+                "SELECT MAX(FechaPlanificada) FROM dbo.Pedidos WHERE CicloId = @CicloId;",
+                new SqlParameter("@CicloId", SqlDbType.Int) { Value = cicloId });
+            return resultado == null || resultado == DBNull.Value
+                ? (DateTime?)null
+                : Convert.ToDateTime(resultado);
+        }
+
+        public ISet<string> ListarClientesDelCiclo(int cicloId)
+        {
+            const string consulta =
+                "SELECT ClienteCodigo FROM dbo.CicloApm WHERE CicloId = @CicloId;";
+            DataTable tabla = accesoDatos.EjecutarConsulta(
+                consulta,
+                new SqlParameter("@CicloId", SqlDbType.Int) { Value = cicloId });
+            ISet<string> clientes = new HashSet<string>(
+                StringComparer.OrdinalIgnoreCase);
+            foreach (DataRow fila in tabla.Rows)
+            {
+                string cliente = Convert.ToString(fila["ClienteCodigo"]);
+                if (!string.IsNullOrWhiteSpace(cliente))
+                    clientes.Add(cliente.Trim());
+            }
+            return clientes;
         }
 
         public int ObtenerUltimoCicloConPedidos(int programaId)

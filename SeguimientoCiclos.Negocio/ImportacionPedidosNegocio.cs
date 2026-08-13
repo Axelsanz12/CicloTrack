@@ -42,7 +42,7 @@ namespace SeguimientoCiclos.Negocio
                 hash,
                 pedidos,
                 filas,
-                reemplazarPedidosAnteriores: false);
+                reemplazarPedidosAnteriores: true);
         }
 
         public ResultadoImportacion ProcesarAustral(
@@ -64,22 +64,34 @@ namespace SeguimientoCiclos.Negocio
             archivo.Position = 0;
             int filas;
             IList<Pedido> pedidos = LeerAustral(archivo, out filas);
+            ISet<string> clientesPlanificados =
+                pedidoDatos.ListarClientesDelCiclo(cicloId);
+            int pedidosFueraPlanificacion = pedidos.Count;
+            pedidos = pedidos.Where(x => clientesPlanificados.Contains(
+                (x.ClienteCodigo ?? string.Empty).Trim())).ToList();
+            pedidosFueraPlanificacion -= pedidos.Count;
             if (pedidos.Count == 0)
-                throw new InvalidOperationException("El archivo Austral no contiene pedidos.");
-            return pedidoDatos.GuardarImportacion(
+                throw new InvalidOperationException(
+                    "La bajada Austral no contiene pedidos de la planificacion del ciclo seleccionado.");
+            ResultadoImportacion resultado = pedidoDatos.GuardarImportacion(
                 cicloId,
                 nombreArchivo,
                 hash,
                 pedidos,
                 filas,
                 reemplazarPedidosAnteriores: true);
+            resultado.PedidosFueraPlanificacion = pedidosFueraPlanificacion;
+            return resultado;
         }
 
         public System.Data.DataTable ListarSeguimiento(
             int cicloId,
             int? diaPlanificado,
             string filtroRemito,
-            string filtroEntrega)
+            string filtroEntrega,
+            string numeroPedido,
+            string numeroGuia,
+            string filtroGuiaGestionada)
         {
             if (cicloId <= 0)
             {
@@ -96,7 +108,10 @@ namespace SeguimientoCiclos.Negocio
                 cicloId,
                 diaPlanificado,
                 filtroRemito,
-                filtroEntrega);
+                filtroEntrega,
+                numeroPedido,
+                numeroGuia,
+                filtroGuiaGestionada);
         }
 
         public int ObtenerUltimoCicloConPedidos(int programaId)
@@ -116,16 +131,24 @@ namespace SeguimientoCiclos.Negocio
             return pedidoDatos.ListarDiasPlanificados(cicloId);
         }
 
+        public DateTime? ObtenerFinPlanificacion(int cicloId)
+        {
+            return cicloId <= 0
+                ? (DateTime?)null
+                : pedidoDatos.ObtenerFinPlanificacion(cicloId);
+        }
+
         public void Replanificar(
             int cicloId,
-            string usuario)
+            string usuario,
+            int diasPlanificacion)
         {
             if (cicloId <= 0)
             {
                 throw new ArgumentException("Debe seleccionar un ciclo.");
             }
 
-            pedidoDatos.Replanificar(cicloId, usuario);
+            pedidoDatos.Replanificar(cicloId, usuario, diasPlanificacion);
         }
 
         private static IList<Pedido> Leer(Stream archivo, out int filasProcesadas)
@@ -222,7 +245,7 @@ namespace SeguimientoCiclos.Negocio
                     throw new InvalidOperationException("El archivo Austral esta vacio.");
 
                 string[] encabezados = SepararLinea(encabezadoTexto);
-                ValidarEncabezadosAustral(encabezados);
+                IDictionary<string, int> columnas = MapearColumnasAustral(encabezados);
                 string linea;
                 int filaExcel = 1;
 
@@ -235,7 +258,8 @@ namespace SeguimientoCiclos.Negocio
                     if (valores.Length < encabezados.Length)
                         Array.Resize(ref valores, encabezados.Length);
 
-                    string numero = NormalizarNumeroPedido(Valor(valores, 0));
+                    string numero = NormalizarNumeroPedido(
+                        Valor(valores, columnas["NROPED"]));
                     if (string.IsNullOrWhiteSpace(numero))
                         throw new InvalidOperationException(
                             "La fila " + filaExcel + " no tiene NROPED.");
@@ -252,38 +276,40 @@ namespace SeguimientoCiclos.Negocio
                         agrupados.Add(numero, pedido);
                     }
 
-                    pedido.NumeroInterno = Elegir(pedido.NumeroInterno, Valor(valores, 1));
+                    pedido.NumeroInterno = Elegir(
+                        pedido.NumeroInterno, Valor(valores, Indice(columnas, "NROINT")));
                     pedido.Fecha =
-                        FechaAustral(Valor(valores, 2), filaExcel, "FECHA") ??
+                        FechaAustral(Valor(valores, Indice(columnas, "FECHA")), filaExcel, "FECHA") ??
                         pedido.Fecha;
                     pedido.ClienteCodigo =
-                        Elegir(pedido.ClienteCodigo, Valor(valores, 4));
+                        Elegir(pedido.ClienteCodigo, Valor(valores, columnas["CLIENTE"]));
                     if (string.IsNullOrWhiteSpace(pedido.ClienteCodigo))
                         throw new InvalidOperationException(
                             "La fila " + filaExcel + " no tiene CLIENTE.");
-                    pedido.Fantasia = Elegir(pedido.Fantasia, Valor(valores, 5));
+                    pedido.Fantasia = Elegir(
+                        pedido.Fantasia, Valor(valores, Indice(columnas, "FANTASIA")));
                     pedido.PedidoNumero =
-                        Elegir(pedido.PedidoNumero, Valor(valores, 12));
+                        Elegir(pedido.PedidoNumero, Valor(valores, Indice(columnas, "PEDIDO")));
                     pedido.FechaPedido =
-                        FechaAustral(Valor(valores, 13), filaExcel, "FCH_PED") ??
+                        FechaAustral(Valor(valores, Indice(columnas, "FCH_PED")), filaExcel, "FCH_PED") ??
                         pedido.FechaPedido;
                     pedido.NumeroRemito =
-                        Elegir(pedido.NumeroRemito, Valor(valores, 14));
+                        Elegir(pedido.NumeroRemito, Valor(valores, Indice(columnas, "REMITO")));
                     pedido.FechaRemito =
-                        FechaAustral(Valor(valores, 15), filaExcel, "FCH_REM") ??
+                        FechaAustral(Valor(valores, Indice(columnas, "FCH_REM")), filaExcel, "FCH_REM") ??
                         pedido.FechaRemito;
                     pedido.EstadoRemito =
-                        Elegir(pedido.EstadoRemito, Valor(valores, 16));
+                        Elegir(pedido.EstadoRemito, Valor(valores, Indice(columnas, "ESTADO")));
                     pedido.SucursalDestino =
-                        Elegir(pedido.SucursalDestino, Valor(valores, 54));
+                        Elegir(pedido.SucursalDestino, Valor(valores, Indice(columnas, "SUCURSAL")));
                     pedido.FechaEntrega =
-                        FechaAustral(Valor(valores, 150), filaExcel, "FCHENTREM") ??
+                        FechaAustral(Valor(valores, Indice(columnas, "FCHENTREM")), filaExcel, "FCHENTREM") ??
                         pedido.FechaEntrega;
 
                     decimal? cantidad = DecimalAustral(
-                        Valor(valores, 11), filaExcel, "CANTIDAD1");
-                    string articulo = Valor(valores, 10);
-                    string descripcion = Valor(valores, 55);
+                        Valor(valores, Indice(columnas, "CANTIDAD1")), filaExcel, "CANTIDAD1");
+                    string articulo = Valor(valores, Indice(columnas, "ARTICULO1"));
+                    string descripcion = Valor(valores, Indice(columnas, "DESCRIP1"));
                     if (!string.IsNullOrWhiteSpace(articulo))
                         descripcion = string.IsNullOrWhiteSpace(descripcion)
                             ? articulo
@@ -468,28 +494,57 @@ namespace SeguimientoCiclos.Negocio
             return valores.ToArray();
         }
 
-        private static void ValidarEncabezadosAustral(string[] encabezados)
+        private static IDictionary<string, int> MapearColumnasAustral(
+            string[] encabezados)
         {
-            IDictionary<int, string> esperados = new Dictionary<int, string>
+            IDictionary<string, int> columnas = new Dictionary<string, int>(
+                StringComparer.OrdinalIgnoreCase);
+            for (int indice = 0; indice < encabezados.Length; indice++)
             {
-                { 0, "NROPED" }, { 1, "NROINT" }, { 2, "FECHA" },
-                { 4, "CLIENTE" }, { 5, "FANTASIA" }, { 10, "ARTICULO1" },
-                { 11, "CANTIDAD1" }, { 12, "PEDIDO" }, { 14, "REMITO" },
-                { 16, "ESTADO" }
-            };
-            foreach (KeyValuePair<int, string> esperado in esperados)
-                if (encabezados.Length <= esperado.Key ||
-                    !Valor(encabezados, esperado.Key).Equals(
-                        esperado.Value, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException(
-                        "La bajada Austral no contiene la columna " +
-                        esperado.Value + " en la posicion esperada.");
+                string nombre = NormalizarEncabezado(Valor(encabezados, indice));
+                if (nombre.Length > 0 && !columnas.ContainsKey(nombre))
+                    columnas.Add(nombre, indice);
+            }
+
+            // La descarga directa de Austral es un CSV con extensión .xls.
+            // Algunas descargas agregan caracteres invisibles a la cabecera y
+            // hacen que el nombre no coincida, aunque el diseño sea el mismo.
+            // NROPED y CLIENTE ocupan siempre las posiciones 1 y 5 de ese
+            // formato, por lo que usamos ese respaldo sin rechazar la bajada.
+            if (!columnas.ContainsKey("NROPED") && encabezados.Length > 0)
+                columnas["NROPED"] = 0;
+            if (!columnas.ContainsKey("CLIENTE") && encabezados.Length > 4)
+                columnas["CLIENTE"] = 4;
+
+            if (!columnas.ContainsKey("NROPED") ||
+                !columnas.ContainsKey("CLIENTE"))
+                throw new InvalidOperationException(
+                    "La bajada Austral no tiene el formato de recetas esperado.");
+
+            return columnas;
+        }
+
+        private static int Indice(IDictionary<string, int> columnas, string nombre)
+        {
+            int indice;
+            return columnas.TryGetValue(nombre, out indice) ? indice : -1;
+        }
+
+        private static string NormalizarEncabezado(string valor)
+        {
+            return (valor ?? string.Empty)
+                .TrimStart('\uFEFF')
+                .Trim()
+                .Trim('"')
+                .Replace(" ", string.Empty)
+                .Replace("_", string.Empty)
+                .ToUpperInvariant();
         }
 
         private static string Valor(string[] valores, int indice)
         {
             return valores != null && indice >= 0 && indice < valores.Length
-                ? (valores[indice] ?? string.Empty).Trim().Trim('"')
+                ? (valores[indice] ?? string.Empty).Trim().TrimStart('\uFEFF').Trim('"')
                 : string.Empty;
         }
 

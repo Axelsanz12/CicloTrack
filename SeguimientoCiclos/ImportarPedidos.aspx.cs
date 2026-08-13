@@ -11,21 +11,20 @@ namespace SeguimientoCiclos
     {
         private const int TamanioMaximo = 10 * 1024 * 1024;
         private const string ClaveCicloSeleccionado = "CicloSeleccionadoId";
+        private const string ClaveProgramaSeleccionado = "ProgramaSeleccionadoId";
         private readonly ProgramaNegocio programaNegocio = new ProgramaNegocio();
         private readonly CicloNegocio cicloNegocio = new CicloNegocio();
         private readonly ImportacionPlanificacionNegocio importacionPlanificacionNegocio =
             new ImportacionPlanificacionNegocio();
         private readonly ImportacionPedidosNegocio importacionPedidosNegocio =
             new ImportacionPedidosNegocio();
-        private readonly ImportacionTurnosNegocio importacionTurnosNegocio =
-            new ImportacionTurnosNegocio();
 
         protected void Page_Load(object sender, EventArgs e)
         {
             if (!IsPostBack)
             {
                 CargarProgramas();
-                SeleccionarProgramaBeta();
+                RestaurarProgramaSeleccionado();
                 CargarCiclos();
                 RestringirTipoArchivoParaInvitado();
                 ConfigurarTipoArchivo();
@@ -34,7 +33,10 @@ namespace SeguimientoCiclos
 
         protected void ddlPrograma_SelectedIndexChanged(object sender, EventArgs e)
         {
+            GuardarProgramaSeleccionado();
+            LimpiarCicloSeleccionadoAnterior();
             CargarCiclos();
+            ConfigurarTipoArchivo();
         }
 
         protected void ddlTipo_SelectedIndexChanged(object sender, EventArgs e)
@@ -66,13 +68,21 @@ namespace SeguimientoCiclos
 
             try
             {
-                if ((ddlTipo.SelectedValue == "Planificacion" || ddlTipo.SelectedValue == "Turnos") && !EsAdministrador())
+                if (ddlTipo.SelectedValue != "Pedidos" &&
+                    ddlTipo.SelectedValue != "Planificacion")
+                {
+                    MostrarMensaje("El tipo de archivo seleccionado no está habilitado.", false);
+                    return;
+                }
+
+                if (ddlTipo.SelectedValue == "Planificacion" && !EsAdministrador())
                 {
                     MostrarMensaje("Solo el administrador puede importar la planificacion.", false);
                     return;
                 }
 
                 int programaId = Convert.ToInt32(ddlPrograma.SelectedValue);
+                int cicloId = Convert.ToInt32(ddlCiclo.SelectedValue);
                 string programa = ddlPrograma.SelectedItem.Text;
                 fuArchivo.FileContent.Position = 0;
 
@@ -83,13 +93,13 @@ namespace SeguimientoCiclos
                         programa, "Beta", StringComparison.OrdinalIgnoreCase))
                     {
                         cantidad = importacionPlanificacionNegocio.ImportarBeta(
-                            programaId, fuArchivo.FileContent);
+                            programaId, cicloId, fuArchivo.FileContent);
                     }
                     else if (string.Equals(
                         programa, "Austral", StringComparison.OrdinalIgnoreCase))
                     {
                         cantidad = importacionPlanificacionNegocio.ImportarAustral(
-                            programaId, fuArchivo.FileContent);
+                            programaId, cicloId, fuArchivo.FileContent);
                     }
                     else
                     {
@@ -105,18 +115,7 @@ namespace SeguimientoCiclos
                     return;
                 }
 
-                int cicloId = Convert.ToInt32(ddlCiclo.SelectedValue);
                 GuardarCicloSeleccionado();
-                if (ddlTipo.SelectedValue == "Turnos")
-                {
-                    ResultadoImportacionTurnos turnos = importacionTurnosNegocio.Procesar(
-                        cicloId, programaId, fuArchivo.FileContent);
-                    MostrarMensaje(string.Format(
-                        "Turnos actualizados: {0}. Pedidos no encontrados en el ciclo: {1}.",
-                        turnos.TurnosActualizados, turnos.PedidosNoEncontrados), true);
-                    return;
-                }
-
                 string nombreArchivo = Path.GetFileName(fuArchivo.FileName);
                 ResultadoImportacion resultado =
                     string.Equals(
@@ -131,11 +130,15 @@ namespace SeguimientoCiclos
                 MostrarMensaje(
                     string.Format(
                         "Importacion completada: {0} filas, {1} pedidos y {2} detalles. " +
-                        "Quedan {3} pedidos guardados en este ciclo.",
+                        "Quedan {3} pedidos guardados en este ciclo." +
+                        (resultado.PedidosFueraPlanificacion > 0
+                            ? " Se ignoraron {4} pedidos fuera de la planificacion."
+                            : string.Empty),
                         resultado.FilasProcesadas,
                         resultado.PedidosProcesados,
                         resultado.DetallesProcesados,
-                        resultado.PedidosGuardadosEnCiclo),
+                        resultado.PedidosGuardadosEnCiclo,
+                        resultado.PedidosFueraPlanificacion),
                     true);
             }
             catch (Exception ex)
@@ -146,8 +149,8 @@ namespace SeguimientoCiclos
 
         private void ConfigurarTipoArchivo()
         {
-            bool requiereCiclo = ddlTipo.SelectedValue == "Pedidos" || ddlTipo.SelectedValue == "Turnos";
-            valCiclo.Enabled = requiereCiclo;
+            bool requiereCiclo = true;
+            valCiclo.Enabled = true;
             ddlCiclo.Enabled = true;
             lblCiclo.Text = requiereCiclo
                 ? "Ciclo"
@@ -240,8 +243,7 @@ namespace SeguimientoCiclos
 
         private void CargarCiclos()
         {
-            int programaId;
-            int.TryParse(ddlPrograma.SelectedValue, out programaId);
+            int programaId = ObtenerProgramaSeleccionadoId();
             ddlCiclo.DataSource =
                 cicloNegocio.ListarActivosPorPrograma(programaId);
             ddlCiclo.DataTextField = "FechaInicio";
@@ -253,8 +255,20 @@ namespace SeguimientoCiclos
             RestaurarCicloSeleccionado();
         }
 
-        private void SeleccionarProgramaBeta()
+        private void RestaurarProgramaSeleccionado()
         {
+            string programaGuardado = Convert.ToString(
+                Session[ClaveProgramaSeleccionado]);
+            ListItem programa = string.IsNullOrWhiteSpace(programaGuardado)
+                ? null
+                : ddlPrograma.Items.FindByValue(programaGuardado);
+            if (programa != null)
+            {
+                ddlPrograma.ClearSelection();
+                programa.Selected = true;
+                return;
+            }
+
             ListItem beta = ddlPrograma.Items.FindByText("Beta");
             if (beta != null)
             {
@@ -263,20 +277,38 @@ namespace SeguimientoCiclos
             }
         }
 
+        private void GuardarProgramaSeleccionado()
+        {
+            if (!string.IsNullOrWhiteSpace(ddlPrograma.SelectedValue))
+                Session[ClaveProgramaSeleccionado] = ddlPrograma.SelectedValue;
+        }
+
+        private int ObtenerProgramaSeleccionadoId()
+        {
+            int programaId;
+            string valorPosteado = Request.Form[ddlPrograma.UniqueID];
+            string valor = string.IsNullOrWhiteSpace(valorPosteado)
+                ? ddlPrograma.SelectedValue
+                : valorPosteado;
+
+            return int.TryParse(valor, out programaId) ? programaId : 0;
+        }
+
         private void GuardarCicloSeleccionado()
         {
             if (string.IsNullOrWhiteSpace(ddlCiclo.SelectedValue))
             {
-                Session.Remove(ClaveCicloSeleccionado);
+                Session.Remove(ObtenerClaveCicloSeleccionado());
                 return;
             }
 
-            Session[ClaveCicloSeleccionado] = ddlCiclo.SelectedValue;
+            Session[ObtenerClaveCicloSeleccionado()] = ddlCiclo.SelectedValue;
         }
 
         private void RestaurarCicloSeleccionado()
         {
-            string cicloGuardado = Convert.ToString(Session[ClaveCicloSeleccionado]);
+            string cicloGuardado = Convert.ToString(
+                Session[ObtenerClaveCicloSeleccionado()]);
             ListItem item = string.IsNullOrWhiteSpace(cicloGuardado)
                 ? null
                 : ddlCiclo.Items.FindByValue(cicloGuardado);
@@ -291,6 +323,17 @@ namespace SeguimientoCiclos
             {
                 ddlCiclo.SelectedIndex = 1;
             }
+        }
+
+        private string ObtenerClaveCicloSeleccionado()
+        {
+            return ClaveCicloSeleccionado + "_" + ddlPrograma.SelectedValue;
+        }
+
+        private void LimpiarCicloSeleccionadoAnterior()
+        {
+            Session.Remove(ClaveCicloSeleccionado);
+            Session.Remove(ObtenerClaveCicloSeleccionado());
         }
 
         private void MostrarMensaje(string mensaje, bool correcto)

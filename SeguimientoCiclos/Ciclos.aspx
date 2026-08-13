@@ -26,7 +26,7 @@
                     <asp:Label ID="lblPrograma" runat="server" AssociatedControlID="ddlPrograma"
                         CssClass="form-label" Text="Programa" />
                     <asp:DropDownList ID="ddlPrograma" runat="server"
-                        CssClass="form-select" Enabled="false" />
+                        CssClass="form-select" />
                     <asp:RequiredFieldValidator ID="valPrograma" runat="server"
                         ControlToValidate="ddlPrograma" InitialValue=""
                         ErrorMessage="Debe seleccionar un programa." Text="*"

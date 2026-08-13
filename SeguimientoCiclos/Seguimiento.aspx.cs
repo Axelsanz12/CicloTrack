@@ -12,20 +12,24 @@ namespace SeguimientoCiclos
     public partial class Seguimiento : System.Web.UI.Page
     {
         private const string ClaveCicloSeleccionado = "CicloSeleccionadoId";
+        private const string ClaveProgramaSeleccionado = "ProgramaSeleccionadoId";
         private readonly ProgramaNegocio programaNegocio = new ProgramaNegocio();
         private readonly CicloNegocio cicloNegocio = new CicloNegocio();
         private readonly ImportacionPedidosNegocio pedidosNegocio = new ImportacionPedidosNegocio();
 
         protected void Page_Load(object sender, EventArgs e)
         {
-            btnReplanificar.Visible = EsAdministrador();
+            bool esAdministrador = EsAdministrador();
+            pnlReplanificacion.Visible = esAdministrador;
+            pnlBotonReplanificar.Visible = esAdministrador;
             if (!IsPostBack)
             {
                 CargarProgramas();
-                SeleccionarProgramaBeta();
+                RestaurarProgramaSeleccionado();
                 CargarCiclos();
                 CargarDias();
                 CargarGrilla();
+                CargarAvisos();
             }
             else if (!string.IsNullOrWhiteSpace(Request.Form["filtroDinamico"]))
             {
@@ -34,10 +38,13 @@ namespace SeguimientoCiclos
         }
         protected void ddlPrograma_SelectedIndexChanged(object sender, EventArgs e)
         {
+            GuardarProgramaSeleccionado();
+            LimpiarCicloSeleccionadoAnterior();
             ReiniciarPaginacion();
             CargarCiclos();
             CargarDias();
             CargarGrilla();
+            CargarAvisos();
         }
 
         protected void ddlCiclo_SelectedIndexChanged(object sender, EventArgs e)
@@ -54,9 +61,23 @@ namespace SeguimientoCiclos
             AplicarFiltros();
         }
 
+        protected void btnLimpiarFiltros_Click(object sender, EventArgs e)
+        {
+            ddlDia.SelectedIndex = 0;
+            ddlRemito.SelectedIndex = 0;
+            ddlEntrega.SelectedIndex = 0;
+            ddlGuiaGestionada.SelectedIndex = 0;
+            txtNumeroPedido.Text = string.Empty;
+            txtNumeroGuia.Text = string.Empty;
+            ReiniciarPaginacion();
+            CargarGrilla();
+            CargarAvisos();
+        }
+
         private void AplicarFiltros()
         {
             string diaSeleccionado = ddlDia.SelectedValue;
+            GuardarProgramaSeleccionado();
             GuardarCicloSeleccionado();
             ReiniciarPaginacion();
             CargarCiclos();
@@ -64,6 +85,7 @@ namespace SeguimientoCiclos
             CargarDias();
             RestaurarDiaSeleccionado(diaSeleccionado);
             CargarGrilla();
+            CargarAvisos();
         }
 
         protected void gvSeguimiento_PageIndexChanging(object sender, GridViewPageEventArgs e)
@@ -103,6 +125,14 @@ namespace SeguimientoCiclos
                 return;
             }
 
+            int diasPlanificacion;
+            if (!int.TryParse(txtDiasPlanificacion.Text, out diasPlanificacion) ||
+                diasPlanificacion < 1 || diasPlanificacion > 365)
+            {
+                MostrarError("Indique entre 1 y 365 días para replanificar.");
+                return;
+            }
+
             try
             {
                 string usuario = Context.User != null &&
@@ -111,12 +141,16 @@ namespace SeguimientoCiclos
                         ? Context.User.Identity.Name
                         : "Usuario local";
 
-                pedidosNegocio.Replanificar(cicloId, usuario);
+                pedidosNegocio.Replanificar(cicloId, usuario, diasPlanificacion);
                 ReiniciarPaginacion();
+                CargarCiclos();
+                CargarDias();
+                ddlDia.SelectedIndex = 0;
                 CargarGrilla();
+                CargarAvisos();
                 pnlMensaje.Visible = true;
                 pnlMensaje.CssClass = "alert alert-success";
-                lblMensaje.Text = "La planificación se generó correctamente.";
+                lblMensaje.Text = "La planificación se generó correctamente y los filtros fueron actualizados.";
             }
             catch (Exception ex)
             {
@@ -141,7 +175,10 @@ namespace SeguimientoCiclos
                 cicloId,
                 diaSeleccionado,
                 ddlRemito.SelectedValue,
-                ddlEntrega.SelectedValue);
+                ddlEntrega.SelectedValue,
+                txtNumeroPedido.Text,
+                txtNumeroGuia.Text,
+                ddlGuiaGestionada.SelectedValue);
             ExportacionExcel.Exportar(
                 this,
                 tabla,
@@ -158,8 +195,9 @@ namespace SeguimientoCiclos
                 new ExportacionExcel.Columna("Localidad", "Localidad"),
                 new ExportacionExcel.Columna("Analista", "Analista"),
                 new ExportacionExcel.Columna("NumeroPedidoMulti", "NroPed"),
-                new ExportacionExcel.Columna("Remito", "Remito"),
-                new ExportacionExcel.Columna("NumeroEntrega", "Entrega"),
+                new ExportacionExcel.Columna("Pedido", "Pedido"),
+                new ExportacionExcel.Columna("Remito", "Nro. de remito"),
+                new ExportacionExcel.Columna("NumeroEntrega", "Nro. entrega"),
                 new ExportacionExcel.Columna("Estado", "Estado"));
         }
 
@@ -172,8 +210,20 @@ namespace SeguimientoCiclos
             ddlPrograma.Items.Insert(0, new ListItem("Seleccione...", string.Empty));
         }
 
-        private void SeleccionarProgramaBeta()
+        private void RestaurarProgramaSeleccionado()
         {
+            string programaGuardado = Convert.ToString(
+                Session[ClaveProgramaSeleccionado]);
+            ListItem programa = string.IsNullOrWhiteSpace(programaGuardado)
+                ? null
+                : ddlPrograma.Items.FindByValue(programaGuardado);
+            if (programa != null)
+            {
+                ddlPrograma.ClearSelection();
+                programa.Selected = true;
+                return;
+            }
+
             ListItem beta = ddlPrograma.Items.FindByText("Beta");
             if (beta != null)
             {
@@ -182,10 +232,15 @@ namespace SeguimientoCiclos
             }
         }
 
+        private void GuardarProgramaSeleccionado()
+        {
+            if (!string.IsNullOrWhiteSpace(ddlPrograma.SelectedValue))
+                Session[ClaveProgramaSeleccionado] = ddlPrograma.SelectedValue;
+        }
+
         private void CargarCiclos()
         {
-            int programaId;
-            int.TryParse(ddlPrograma.SelectedValue, out programaId);
+            int programaId = ObtenerProgramaSeleccionadoId();
 
             ddlCiclo.DataSource = cicloNegocio.ListarActivosPorPrograma(programaId);
             ddlCiclo.DataTextField = "FechaInicio";
@@ -201,13 +256,25 @@ namespace SeguimientoCiclos
         {
             if (!string.IsNullOrWhiteSpace(ddlCiclo.SelectedValue))
             {
-                Session[ClaveCicloSeleccionado] = ddlCiclo.SelectedValue;
+                Session[ObtenerClaveCicloSeleccionado()] = ddlCiclo.SelectedValue;
             }
+        }
+
+        private int ObtenerProgramaSeleccionadoId()
+        {
+            int programaId;
+            string valorPosteado = Request.Form[ddlPrograma.UniqueID];
+            string valor = string.IsNullOrWhiteSpace(valorPosteado)
+                ? ddlPrograma.SelectedValue
+                : valorPosteado;
+
+            return int.TryParse(valor, out programaId) ? programaId : 0;
         }
 
         private void RestaurarCicloSeleccionado()
         {
-            string cicloGuardado = Convert.ToString(Session[ClaveCicloSeleccionado]);
+            string cicloGuardado = Convert.ToString(
+                Session[ObtenerClaveCicloSeleccionado()]);
             ListItem item = string.IsNullOrWhiteSpace(cicloGuardado)
                 ? null
                 : ddlCiclo.Items.FindByValue(cicloGuardado);
@@ -218,8 +285,8 @@ namespace SeguimientoCiclos
                 return;
             }
 
-            int programaId;
-            int cicloConPedidos = int.TryParse(ddlPrograma.SelectedValue, out programaId)
+            int programaId = ObtenerProgramaSeleccionadoId();
+            int cicloConPedidos = programaId > 0
                 ? pedidosNegocio.ObtenerUltimoCicloConPedidos(programaId)
                 : 0;
             item = ddlCiclo.Items.FindByValue(cicloConPedidos.ToString());
@@ -227,7 +294,7 @@ namespace SeguimientoCiclos
             {
                 ddlCiclo.ClearSelection();
                 item.Selected = true;
-                Session[ClaveCicloSeleccionado] = item.Value;
+                Session[ObtenerClaveCicloSeleccionado()] = item.Value;
                 return;
             }
 
@@ -235,6 +302,17 @@ namespace SeguimientoCiclos
             {
                 ddlCiclo.SelectedIndex = 1;
             }
+        }
+
+        private string ObtenerClaveCicloSeleccionado()
+        {
+            return ClaveCicloSeleccionado + "_" + ddlPrograma.SelectedValue;
+        }
+
+        private void LimpiarCicloSeleccionadoAnterior()
+        {
+            Session.Remove(ClaveCicloSeleccionado);
+            Session.Remove(ObtenerClaveCicloSeleccionado());
         }
 
         private void CargarConfiguracionCiclo()
@@ -299,7 +377,10 @@ namespace SeguimientoCiclos
                     cicloId,
                     diaSeleccionado,
                     ddlRemito.SelectedValue,
-                    ddlEntrega.SelectedValue);
+                    ddlEntrega.SelectedValue,
+                    txtNumeroPedido.Text,
+                    txtNumeroGuia.Text,
+                    ddlGuiaGestionada.SelectedValue);
 
                 gvSeguimiento.DataSource = seguimiento;
                 gvSeguimiento.DataBind();
@@ -311,6 +392,48 @@ namespace SeguimientoCiclos
             }
         }
 
+        private void CargarAvisos()
+        {
+            pnlAvisos.Visible = false;
+            lblAvisos.Text = string.Empty;
+
+            int cicloId;
+            if (!int.TryParse(ddlCiclo.SelectedValue, out cicloId)) return;
+
+            IList<string> avisos = new List<string>();
+            IList<Ciclo> simultaneos = cicloNegocio.ListarSimultaneos(cicloId);
+            if (simultaneos.Count > 0)
+            {
+                IList<string> detalle = new List<string>();
+                foreach (Ciclo ciclo in simultaneos)
+                {
+                    detalle.Add(Server.HtmlEncode(ciclo.ProgramaNombre) +
+                        " (" + ciclo.FechaInicio.ToString("dd/MM") +
+                        " al " + ciclo.FechaCierre.ToString("dd/MM") + ")");
+                }
+                avisos.Add("Hay ciclos activos en simultáneo: " +
+                    string.Join(", ", detalle) + ".");
+            }
+
+            DateTime? finPlanificacion = pedidosNegocio.ObtenerFinPlanificacion(cicloId);
+            if (finPlanificacion.HasValue)
+            {
+                int diasRestantes = (finPlanificacion.Value.Date - DateTime.Today).Days;
+                if (diasRestantes >= 0 && diasRestantes <= 2)
+                {
+                    avisos.Add("La planificación termina el " +
+                        finPlanificacion.Value.ToString("dd/MM/yyyy") +
+                        ". Queda" + (diasRestantes == 1 ? " 1 día." :
+                        "n " + diasRestantes + " días."));
+                }
+            }
+
+            if (avisos.Count == 0) return;
+
+            pnlAvisos.Visible = true;
+            lblAvisos.Text = string.Join("<br />", avisos);
+        }
+
         private void ActualizarIndicadores(DataTable seguimiento)
         {
             ISet<string> apmsConPedido =
@@ -320,6 +443,8 @@ namespace SeguimientoCiclos
             ISet<string> pedidosRemitidos =
                 new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             ISet<string> pedidosEntregados =
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            ISet<string> guiasGeneradas =
                 new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             if (seguimiento != null)
@@ -349,6 +474,7 @@ namespace SeguimientoCiclos
                         Convert.ToString(fila["EstadoGuia"]).Trim(),
                         "E",
                         StringComparison.OrdinalIgnoreCase);
+                    string numeroEntrega = Convert.ToString(fila["NumeroEntrega"]);
 
                     if (tieneRemito)
                     {
@@ -359,6 +485,11 @@ namespace SeguimientoCiclos
                     {
                         pedidosEntregados.Add(numeroPedido);
                     }
+
+                    if (!string.IsNullOrWhiteSpace(numeroEntrega))
+                    {
+                        guiasGeneradas.Add(numeroEntrega.Trim());
+                    }
                 }
             }
 
@@ -368,7 +499,7 @@ namespace SeguimientoCiclos
 
             lblTotalApm.Text = apmsConPedido.Count.ToString();
             lblConPedido.Text = totalPedidos.ToString();
-            lblSinPedido.Text = "0";
+            lblGuiasGestionadas.Text = guiasGeneradas.Count.ToString();
             lblRemitidos.Text = totalRemitidos.ToString();
             lblEntregados.Text = totalEntregados.ToString();
             lblPendientesEntrega.Text =

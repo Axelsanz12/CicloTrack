@@ -175,6 +175,14 @@
     <Compile Include="Inicio.aspx.designer.cs">
       <DependentUpon>Inicio.aspx</DependentUpon>
     </Compile>
+    <Compile Include="Indicadores.aspx.cs">
+      <DependentUpon>Indicadores.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Indicadores.aspx.designer.cs">
+      <DependentUpon>Indicadores.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Indicadores.Graficos.designer.cs" />
     <Compile Include="Login.aspx.cs">
       <DependentUpon>Login.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
@@ -241,6 +249,7 @@
     <Content Include="favicon.ico" />
     <Content Include="Global.asax" />
     <Content Include="Inicio.aspx" />
+    <Content Include="Indicadores.aspx" />
     <Content Include="Login.aspx" />
     <Content Include="ImportarPedidos.aspx" />
     <Content Include="Scripts\bootstrap.bundle.js" />
@@ -251,6 +260,7 @@
     <Content Include="Scripts\bootstrap.min.js" />
     <Content Include="Scripts\importar-pedidos.js" />
     <Content Include="Scripts\filtros-dinamicos.js" />
+    <Content Include="Scripts\indicadores-orden.js" />
     <Content Include="Site.Master" />
     <Content Include="Seguimiento.aspx" />
     <Content Include="Turnos.aspx" />
@@ -289,6 +299,7 @@
     </Content>
     <Content Include="Areas\HelpPage\Views\_ViewStart.cshtml" />
     <Content Include="Content\Site.css" />
+    <Content Include="Content\Indicadores.css" />
     <Content Include="Views\Web.config" />
     <Content Include="Views\_ViewStart.cshtml" />
     <Content Include="Views\Home\Index.cshtml" />

@@ -34,6 +34,13 @@ namespace SeguimientoCiclos.Negocio
             return cicloId <= 0 ? null : cicloDatos.ObtenerPorId(cicloId);
         }
 
+        public IList<Ciclo> ListarSimultaneos(int cicloId)
+        {
+            return cicloId <= 0
+                ? new List<Ciclo>()
+                : cicloDatos.ListarSimultaneos(cicloId);
+        }
+
         public int Crear(int programaId, DateTime fechaInicio)
         {
             if (programaId <= 0)
@@ -41,7 +48,7 @@ namespace SeguimientoCiclos.Negocio
                 throw new ArgumentException("Debe seleccionar un programa.");
             }
 
-            if (!cicloDatos.EsProgramaBeta(programaId))
+            if (!cicloDatos.EsProgramaHabilitado(programaId))
             {
                 throw new InvalidOperationException(
                     "Solamente se pueden crear ciclos para el programa Beta.");
@@ -102,7 +109,7 @@ namespace SeguimientoCiclos.Negocio
             {
                 DateTime hoy = DateTime.Today;
                 DateTime maximo = new DateTime(hoy.Year, 12, 31);
-                if (!cicloDatos.EsProgramaBeta(ciclo.ProgramaId) ||
+                if (!cicloDatos.EsProgramaHabilitado(ciclo.ProgramaId) ||
                     ciclo.FechaInicio.Date < hoy ||
                     ciclo.FechaInicio.Date > maximo)
                 {

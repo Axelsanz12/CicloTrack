@@ -1,0 +1,28 @@
+/* Estilos exclusivos de Indicadores: se entrega en un archivo separado. */
+.comparacion-ciclos .card-header { border-bottom: 0; }
+.comparacion-ciclo-titulo { font-weight: 700; color: #344054; margin-bottom: .55rem; }
+.comparacion-barra { display: flex; height: 1.1rem; overflow: hidden; border-radius: 999px; background: #eaecf0; }
+.comparacion-segmento { min-width: 0; }
+.comparacion-en-fecha, .leyenda-en-fecha { background: #8b2635; }
+.comparacion-fuera-fecha, .leyenda-fuera-fecha { background: #f59e5b; }
+.comparacion-pendiente, .leyenda-pendiente { background: #98a2b3; }
+.comparacion-leyenda { display: flex; flex-wrap: wrap; gap: .45rem .85rem; margin-top: .7rem; font-size: .82rem; color: #475467; }
+.comparacion-leyenda span { white-space: nowrap; }
+.comparacion-leyenda i { display: inline-block; width: .68rem; height: .68rem; border-radius: 50%; margin-right: .25rem; }
+.cumplimiento-kpi { height: 100%; min-height: 6.5rem; padding: 1rem; border: 1px solid #e4e7ec; border-radius: .65rem; box-shadow: 0 .18rem .45rem rgba(16,24,40,.08); background: #fff; }
+.cumplimiento-kpi span { display: block; min-height: 2.5rem; color: #667085; font-size: .82rem; }
+.cumplimiento-kpi b { display: block; color: #8b2635; font-size: 1.9rem; line-height: 1; }
+.grafico-titulo { margin-bottom: .85rem; color: #344054; font-weight: 700; text-align: center; }
+.grafico-dona-contenedor { display: flex; justify-content: center; }
+.grafico-dona { display: grid; place-items: center; width: 11.5rem; height: 11.5rem; border-radius: 50%; }
+.grafico-dona > span { display: flex; flex-direction: column; justify-content: center; width: 7.7rem; height: 7.7rem; border-radius: 50%; background: #fff; color: #8b2635; font-size: 1.55rem; font-weight: 700; text-align: center; }
+.grafico-dona small { display: block; color: #667085; font-size: .72rem; font-weight: 400; }
+.grafico-diario { display: grid; gap: .6rem; padding: .35rem 0; }
+.grafico-dia-fila { display: grid; grid-template-columns: 3.3rem 1fr 2rem; gap: .55rem; align-items: center; color: #475467; font-size: .82rem; }
+.grafico-dia-fila > b { color: #344054; font-size: .8rem; text-align: right; }
+.grafico-barra-apilada { display: flex; height: 1.25rem; overflow: hidden; border-radius: .25rem; background: #eaecf0; }
+.grafico-barra-apilada i { display: block; min-width: 0; }
+.barra-en-fecha { background: #8b2635; }
+.barra-fuera-fecha { background: #f59e5b; }
+.barra-pendiente { background: #98a2b3; }
+@media (max-width: 575.98px) { .cumplimiento-kpi { min-height: 5.5rem; } }

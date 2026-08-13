@@ -23,7 +23,7 @@ namespace SeguimientoCiclos.Datos
                 "C.FechaPlanificacion, C.Activo " +
                 "FROM dbo.Ciclos C " +
                 "INNER JOIN dbo.Programas P ON P.Id = C.ProgramaId " +
-                "WHERE P.Nombre = N'Beta' " +
+                "WHERE P.Nombre IN (N'Beta', N'Austral') " +
                 "ORDER BY C.FechaInicio DESC, P.Nombre, C.Nombre;";
 
             DataTable tabla = accesoDatos.EjecutarConsulta(consulta);
@@ -46,7 +46,6 @@ namespace SeguimientoCiclos.Datos
                 "FROM dbo.Ciclos C " +
                 "INNER JOIN dbo.Programas P ON P.Id = C.ProgramaId " +
                 "WHERE C.ProgramaId = @ProgramaId " +
-                "AND P.Nombre = N'Beta' " +
                 "ORDER BY C.FechaInicio DESC;";
 
             DataTable tabla = accesoDatos.EjecutarConsulta(
@@ -76,11 +75,12 @@ namespace SeguimientoCiclos.Datos
             return Convert.ToInt32(resultado) > 0;
         }
 
-        public bool EsProgramaBeta(int programaId)
+        public bool EsProgramaHabilitado(int programaId)
         {
             const string consulta =
                 "SELECT COUNT(1) FROM dbo.Programas " +
-                "WHERE Id = @ProgramaId AND Activo = 1 AND Nombre = N'Beta';";
+                "WHERE Id = @ProgramaId AND Activo = 1 " +
+                "AND Nombre IN (N'Beta', N'Austral');";
 
             object resultado = accesoDatos.EjecutarEscalar(
                 consulta,
@@ -127,6 +127,30 @@ namespace SeguimientoCiclos.Datos
                 new SqlParameter("@Id", SqlDbType.Int) { Value = cicloId });
 
             return tabla.Rows.Count == 0 ? null : Mapear(tabla.Rows[0]);
+        }
+
+        public IList<Ciclo> ListarSimultaneos(int cicloId)
+        {
+            const string consulta =
+                "SELECT C2.Id, C2.ProgramaId, P.Nombre AS ProgramaNombre, C2.Nombre, " +
+                "C2.FechaInicio, C2.FechaCierre, C2.CapacidadDiaria, " +
+                "C2.FechaPlanificacion, C2.Activo " +
+                "FROM dbo.Ciclos C1 " +
+                "INNER JOIN dbo.Ciclos C2 ON C2.Id <> C1.Id " +
+                "INNER JOIN dbo.Programas P ON P.Id = C2.ProgramaId " +
+                "WHERE C1.Id = @CicloId " +
+                "AND C1.Activo = 1 AND C2.Activo = 1 " +
+                "AND C2.FechaInicio <= C1.FechaCierre " +
+                "AND C2.FechaCierre >= C1.FechaInicio " +
+                "ORDER BY C2.FechaInicio, P.Nombre;";
+
+            DataTable tabla = accesoDatos.EjecutarConsulta(
+                consulta,
+                new SqlParameter("@CicloId", SqlDbType.Int) { Value = cicloId });
+            IList<Ciclo> ciclos = new List<Ciclo>();
+            foreach (DataRow fila in tabla.Rows)
+                ciclos.Add(Mapear(fila));
+            return ciclos;
         }
 
         public int Insertar(Ciclo ciclo)

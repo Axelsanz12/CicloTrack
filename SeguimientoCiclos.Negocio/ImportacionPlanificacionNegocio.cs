@@ -20,12 +20,15 @@ namespace SeguimientoCiclos.Negocio
             apmDatos = new ApmDatos();
         }
 
-        public int ImportarBeta(int programaId, Stream archivo)
+        public int ImportarBeta(int programaId, int cicloId, Stream archivo)
         {
             if (programaId <= 0)
             {
                 throw new ArgumentException("Debe seleccionar el programa Beta.");
             }
+
+            if (cicloId <= 0)
+                throw new ArgumentException("Debe seleccionar un ciclo.");
 
             if (archivo == null || !archivo.CanRead)
             {
@@ -54,14 +57,16 @@ namespace SeguimientoCiclos.Negocio
                     "El archivo contiene un cliente duplicado: " + clienteDuplicado + ".");
             }
 
-            apmDatos.ReemplazarPadron(programaId, apms);
+            apmDatos.ReemplazarPadronDelCiclo(programaId, cicloId, apms);
             return apms.Count;
         }
 
-        public int ImportarAustral(int programaId, Stream archivo)
+        public int ImportarAustral(int programaId, int cicloId, Stream archivo)
         {
             if (programaId <= 0)
                 throw new ArgumentException("Debe seleccionar el programa Austral.");
+            if (cicloId <= 0)
+                throw new ArgumentException("Debe seleccionar un ciclo.");
             if (archivo == null || !archivo.CanRead)
                 throw new ArgumentException("El archivo no se puede leer.");
 
@@ -69,25 +74,16 @@ namespace SeguimientoCiclos.Negocio
             IWorkbook libro = WorkbookFactory.Create(archivo);
             try
             {
-                ISheet representacion = libro.GetSheet("Representacion");
-                ISheet canalizador = libro.GetSheet("canalizador");
-                if (representacion == null || canalizador == null)
-                    throw new InvalidOperationException(
-                        "El archivo Austral debe contener las hojas 'Representacion' y 'canalizador'.");
-
+                ISheet hoja = libro.GetSheet("Hoja1") ?? libro.GetSheetAt(0);
                 DataFormatter formato = new DataFormatter();
-                ValidarEncabezadoAustral(
-                    representacion.GetRow(representacion.FirstRowNum), formato);
-                IDictionary<string, DatosSla> slaPorCp =
-                    LeerCanalizador(canalizador, formato);
-                IDictionary<int, int> diaPorSla = new Dictionary<int, int>();
+                ValidarEncabezadoAustral(hoja.GetRow(hoja.FirstRowNum), formato);
                 IList<Apm> apms = new List<Apm>();
 
-                for (int indice = representacion.FirstRowNum + 1;
-                     indice <= representacion.LastRowNum;
+                for (int indice = hoja.FirstRowNum + 1;
+                     indice <= hoja.LastRowNum;
                      indice++)
                 {
-                    IRow fila = representacion.GetRow(indice);
+                    IRow fila = hoja.GetRow(indice);
                     if (fila == null || FilaVacia(fila, 0, 8, formato))
                         continue;
 
@@ -99,25 +95,17 @@ namespace SeguimientoCiclos.Negocio
                         string.IsNullOrWhiteSpace(codigoPostal))
                         throw new InvalidOperationException(
                             "La fila " + (indice + 1) +
-                            " de Representacion no tiene cliente, paciente o codigo postal.");
+                            " no tiene cliente, fantasia o codigo postal.");
 
-                    DatosSla datosSla;
-                    if (!slaPorCp.TryGetValue(codigoPostal, out datosSla))
+                    int horas;
+                    if (!Entero(fila, 7, formato, out horas) || horas < 0)
                         throw new InvalidOperationException(
-                            "No se encontro el codigo postal " + codigoPostal +
-                            " de la fila " + (indice + 1) + " en canalizador.");
-
-                    int dia;
-                    if (!diaPorSla.TryGetValue(datosSla.Horas, out dia))
-                    {
-                        dia = diaPorSla.Count + 1;
-                        diaPorSla.Add(datosSla.Horas, dia);
-                    }
+                            "La fila " + (indice + 1) +
+                            " tiene un tiempo de entrega invalido.");
 
                     apms.Add(new Apm
                     {
-                        DiaPreparacion = dia,
-                        ZonaPais = Texto(fila, 6, formato),
+                        DiaPreparacion = 1,
                         CodigoPostal = codigoPostal,
                         Provincia = Texto(fila, 6, formato),
                         Localidad = Texto(fila, 4, formato),
@@ -125,16 +113,14 @@ namespace SeguimientoCiclos.Negocio
                         Codigo = cliente,
                         Fantasia = fantasia,
                         Nombre = fantasia,
-                        SucursalDestino = datosSla.Sucursal,
-                        TiempoEntregaHoras = datosSla.Horas,
-                        FrecuenciaEntrega = datosSla.Frecuencia,
+                        TiempoEntregaHoras = horas,
                         Activo = true
                     });
                 }
 
                 if (apms.Count == 0)
                     throw new InvalidOperationException(
-                        "La hoja Representacion no contiene pedidos para importar.");
+                        "La planificacion Austral no contiene pedidos para importar.");
 
                 string clienteDuplicado = apms
                     .GroupBy(x => x.ClienteCodigo, StringComparer.OrdinalIgnoreCase)
@@ -143,10 +129,19 @@ namespace SeguimientoCiclos.Negocio
                     .FirstOrDefault();
                 if (clienteDuplicado != null)
                     throw new InvalidOperationException(
-                        "Representacion contiene el cliente duplicado " +
+                        "La planificacion contiene el cliente duplicado " +
                         clienteDuplicado + ".");
 
-                apmDatos.ReemplazarPadron(programaId, apms);
+                IDictionary<int, int> diaPorSla = apms
+                    .Select(x => x.TiempoEntregaHoras)
+                    .Distinct()
+                    .OrderByDescending(x => x)
+                    .Select((horas, indice) => new { horas, dia = indice + 1 })
+                    .ToDictionary(x => x.horas, x => x.dia);
+                foreach (Apm apm in apms)
+                    apm.DiaPreparacion = diaPorSla[apm.TiempoEntregaHoras];
+
+                apmDatos.ReemplazarPadronDelCiclo(programaId, cicloId, apms);
                 return apms.Count;
             }
             finally
@@ -413,9 +408,11 @@ namespace SeguimientoCiclos.Negocio
             if (fila == null ||
                 Normalizar(Texto(fila, 0, formato)) != "nroped" ||
                 Normalizar(Texto(fila, 1, formato)) != "cliente" ||
-                !Normalizar(Texto(fila, 5, formato)).Contains("entrcodpos"))
+                Normalizar(Texto(fila, 2, formato)) != "fantasia1" ||
+                !Normalizar(Texto(fila, 5, formato)).Contains("entrcodpos") ||
+                !Normalizar(Texto(fila, 7, formato)).Contains("entrega"))
                 throw new InvalidOperationException(
-                    "La hoja Representacion no tiene las columnas esperadas.");
+                    "La planificacion Austral debe tener las columnas nroped, cliente, fantasia1, entrlocal, entrcodpos, entrprovi y tiempo de entrega.");
         }
 
         private static string LimpiarCodigoPostal(string valor)

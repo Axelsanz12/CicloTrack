@@ -19,7 +19,7 @@
                     <asp:Label ID="lblPrograma" runat="server" AssociatedControlID="ddlPrograma"
                         CssClass="form-label" Text="Programa" />
                     <asp:DropDownList ID="ddlPrograma" runat="server" CssClass="form-select"
-                        AutoPostBack="true" OnSelectedIndexChanged="ddlPrograma_SelectedIndexChanged" />
+                        OnSelectedIndexChanged="ddlPrograma_SelectedIndexChanged" />
                     <asp:RequiredFieldValidator ID="valPrograma" runat="server"
                         ControlToValidate="ddlPrograma" InitialValue="" Text="*"
                         ErrorMessage="Debe seleccionar un programa." ValidationGroup="Importacion"
@@ -41,7 +41,6 @@
                     <asp:DropDownList ID="ddlTipo" runat="server" CssClass="form-select">
                         <asp:ListItem Text="Pedidos / Recetas / Guías" Value="Pedidos" Selected="True" />
                         <asp:ListItem Text="Planificación (padrón inicial)" Value="Planificacion" />
-                        <asp:ListItem Text="Turnos (base Analisis)" Value="Turnos" />
                     </asp:DropDownList>
                 </div>
                 <div class="col-12">

@@ -239,6 +239,59 @@ footer {
     background: #fff;
 }
 
+/* Filtros de seguimiento: acciones separadas para evitar huecos al cambiar de rol. */
+.acciones-seguimiento {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .65rem;
+    align-items: center;
+    padding-top: .9rem;
+    margin-top: .15rem;
+    border-top: 1px solid #eaecf0;
+}
+
+.acciones-replanificacion {
+    padding-top: 0;
+    margin-top: -.25rem;
+    border-top: 0;
+}
+
+/* Indicadores: comparaciÃ³n compacta de cumplimiento entre ciclos. */
+.comparacion-ciclos .card-header { border-bottom: 0; }
+.comparacion-ciclo-titulo { font-weight: 700; color: #344054; margin-bottom: .55rem; }
+.comparacion-barra { display: flex; height: 1.1rem; overflow: hidden; border-radius: 999px; background: #eaecf0; }
+.comparacion-segmento { min-width: 0; transition: width .2s ease; }
+.comparacion-en-fecha, .leyenda-en-fecha { background: #15803d; }
+.comparacion-fuera-fecha, .leyenda-fuera-fecha { background: #f97316; }
+.comparacion-pendiente, .leyenda-pendiente { background: #98a2b3; }
+.comparacion-leyenda { display: flex; flex-wrap: wrap; gap: .4rem .8rem; margin-top: .65rem; font-size: .82rem; color: #475467; }
+.comparacion-leyenda span { white-space: nowrap; }
+.comparacion-leyenda i { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; margin-right: .22rem; }
+
+/* Indicadores visuales de cumplimiento. */
+.cumplimiento-kpi { height: 100%; min-height: 6.2rem; padding: 1rem; border: 1px solid #e4e7ec; border-radius: .6rem; box-shadow: 0 .2rem .45rem rgba(16, 24, 40, .08); }
+.cumplimiento-kpi span { display: block; min-height: 2.4rem; color: #667085; font-size: .8rem; }
+.cumplimiento-kpi b { color: #8b2635; font-size: 1.9rem; line-height: 1; }
+.grafico-titulo { margin-bottom: .8rem; color: #344054; font-weight: 700; text-align: center; }
+.grafico-dona-contenedor { display: flex; justify-content: center; }
+.grafico-dona { --cumplimiento-en-fecha: #8b2635; --cumplimiento-fuera-fecha: #f59e5b; --cumplimiento-pendiente: #98a2b3; display: grid; place-items: center; width: 11.5rem; height: 11.5rem; border-radius: 50%; }
+.grafico-dona > span { display: flex; flex-direction: column; justify-content: center; width: 7.7rem; height: 7.7rem; border-radius: 50%; background: #fff; color: #8b2635; font-size: 1.55rem; font-weight: 700; text-align: center; }
+.grafico-dona small { display: block; color: #667085; font-size: .72rem; font-weight: 400; }
+.grafico-diario { display: grid; gap: .55rem; padding: .35rem 0; }
+.grafico-dia-fila { display: grid; grid-template-columns: 3.2rem 1fr 2rem; gap: .5rem; align-items: center; color: #475467; font-size: .8rem; }
+.grafico-dia-fila > b { color: #344054; font-size: .78rem; text-align: right; }
+.grafico-barra-apilada { display: flex; height: 1.15rem; overflow: hidden; border-radius: .2rem; background: #eaecf0; }
+.grafico-barra-apilada i { display: block; min-width: 0; }
+.barra-en-fecha { background: #8b2635; }
+.barra-fuera-fecha { background: #f59e5b; }
+.barra-pendiente { background: #98a2b3; }
+
+@media (max-width: 575.98px) {
+    .acciones-seguimiento .btn {
+        width: 100%;
+    }
+}
+
 @media (max-width: 767.98px) {
     .grid-seguimiento {
         font-size: .8rem;

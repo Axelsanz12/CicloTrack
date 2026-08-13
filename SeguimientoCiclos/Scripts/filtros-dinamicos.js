@@ -9,13 +9,15 @@
         }
 
         var formulario = control.form;
+        var nombreMarca = control.getAttribute("data-postback-marca") ||
+            "filtroDinamico";
         var marca = formulario &&
-            formulario.querySelector("input[name='filtroDinamico']");
+            formulario.querySelector("input[name='" + nombreMarca + "']");
         if (!marca) {
             return;
         }
 
-        marca.value = control.id;
+        marca.value = control.name || control.id;
         formulario.submit();
     });
 }());
