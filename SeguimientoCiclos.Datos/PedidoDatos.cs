@@ -107,7 +107,8 @@ namespace SeguimientoCiclos.Datos
             string hash,
             IList<Pedido> pedidos,
             int filasProcesadas,
-            bool reemplazarPedidosAnteriores)
+            bool reemplazarPedidosAnteriores,
+            string usuario)
         {
             SqlConnection conexion = accesoDatos.CrearConexion();
             SqlTransaction transaccion = null;
@@ -118,7 +119,9 @@ namespace SeguimientoCiclos.Datos
                 CrearSnapshotSiFalta(cicloId, conexion, transaccion);
                 if (reemplazarPedidosAnteriores)
                 {
-                    EliminarPedidosAnteriores(cicloId, conexion, transaccion);
+                    // Conserva los Id de pedidos existentes y, con ellos, sus turnos.
+                    PrepararSincronizacionPedidos(conexion, transaccion);
+                    CargarPedidosImportados(pedidos, conexion, transaccion);
                 }
                 else
                 {
@@ -146,6 +149,9 @@ namespace SeguimientoCiclos.Datos
                     detalles += pedido.Detalles.Count;
                 }
 
+                if (reemplazarPedidosAnteriores)
+                    EliminarPedidosQueNoEstanEnImportacion(cicloId, conexion, transaccion);
+
                 GenerarPlanificacion(
                     cicloId,
                     "Sistema",
@@ -155,7 +161,7 @@ namespace SeguimientoCiclos.Datos
                     transaccion);
 
                 RegistrarImportacion(
-                    cicloId, nombreArchivo, hash, filasProcesadas, pedidos.Count,
+                    cicloId, nombreArchivo, hash, filasProcesadas, pedidos.Count, usuario,
                     conexion, transaccion);
                 transaccion.Commit();
 
@@ -406,6 +412,26 @@ namespace SeguimientoCiclos.Datos
                 : Convert.ToInt32(resultado);
         }
 
+        public DataTable ObtenerUltimaImportacionRecetas(int cicloId)
+        {
+            const string consulta = @"
+                SELECT TOP (1) FechaCarga, NombreArchivo, PedidosProcesados
+                FROM dbo.Importaciones
+                WHERE CicloId = @CicloId AND PedidosProcesados > 0
+                ORDER BY FechaCarga DESC, Id DESC;";
+            return accesoDatos.EjecutarConsulta(consulta,
+                new SqlParameter("@CicloId", SqlDbType.Int) { Value = cicloId });
+        }
+
+        public void RegistrarImportacionPlanificacion(int cicloId, string nombreArchivo, int filas, string usuario)
+        {
+            using (SqlConnection conexion = accesoDatos.CrearConexion())
+            {
+                conexion.Open();
+                RegistrarImportacion(cicloId, nombreArchivo, new string('0', 64), filas, 0, usuario, conexion, null);
+            }
+        }
+
         private static int ContarPedidos(int cicloId, SqlConnection conexion)
         {
             using (SqlCommand comando = new SqlCommand(
@@ -417,13 +443,57 @@ namespace SeguimientoCiclos.Datos
             }
         }
 
-        private static void EliminarPedidosAnteriores(
-            int cicloId,
+        private static void PrepararSincronizacionPedidos(
             SqlConnection conexion,
             SqlTransaction transaccion)
         {
             using (SqlCommand comando = new SqlCommand(
-                "DELETE FROM dbo.Pedidos WHERE CicloId = @CicloId;",
+                "CREATE TABLE #PedidosImportados (NumeroPedidoMulti NVARCHAR(30) COLLATE DATABASE_DEFAULT NOT NULL PRIMARY KEY);",
+                conexion,
+                transaccion))
+            {
+                comando.ExecuteNonQuery();
+            }
+        }
+
+        private static void CargarPedidosImportados(
+            IEnumerable<Pedido> pedidos,
+            SqlConnection conexion,
+            SqlTransaction transaccion)
+        {
+            using (SqlCommand comando = new SqlCommand(
+                "INSERT #PedidosImportados (NumeroPedidoMulti) VALUES (@NumeroPedidoMulti);",
+                conexion,
+                transaccion))
+            {
+                SqlParameter numero = comando.Parameters.Add(
+                    "@NumeroPedidoMulti", SqlDbType.NVarChar, 30);
+                foreach (Pedido pedido in pedidos)
+                {
+                    numero.Value = pedido.NumeroPedidoMulti;
+                    comando.ExecuteNonQuery();
+                }
+            }
+        }
+
+        private static void EliminarPedidosQueNoEstanEnImportacion(
+            int cicloId,
+            SqlConnection conexion,
+            SqlTransaction transaccion)
+        {
+            const string consulta = @"
+                DELETE P
+                FROM dbo.Pedidos P
+                WHERE P.CicloId = @CicloId
+                  AND NOT EXISTS
+                  (
+                      SELECT 1
+                      FROM #PedidosImportados I
+                      WHERE I.NumeroPedidoMulti COLLATE DATABASE_DEFAULT =
+                            P.NumeroPedidoMulti COLLATE DATABASE_DEFAULT
+                  );";
+            using (SqlCommand comando = new SqlCommand(
+                consulta,
                 conexion,
                 transaccion))
             {
@@ -800,16 +870,26 @@ namespace SeguimientoCiclos.Datos
                 }
         }
 
-        private static void RegistrarImportacion(int cicloId, string nombre, string hash, int filas, int pedidos, SqlConnection c, SqlTransaction t)
+        private static void RegistrarImportacion(int cicloId, string nombre, string hash, int filas, int pedidos, string usuario, SqlConnection c, SqlTransaction t)
         {
-            using (SqlCommand cmd = new SqlCommand(
-                "INSERT dbo.Importaciones(CicloId,NombreArchivo,HashSha256,FilasProcesadas,PedidosProcesados,Estado) VALUES(@Ciclo,@Nombre,@Hash,@Filas,@Pedidos,'Completada')", c, t))
+            const string consulta = @"
+                IF COL_LENGTH(N'dbo.Importaciones', N'Usuario') IS NULL
+                    INSERT dbo.Importaciones(CicloId,NombreArchivo,HashSha256,FilasProcesadas,PedidosProcesados,Estado)
+                    VALUES(@Ciclo,@Nombre,@Hash,@Filas,@Pedidos,'Completada');
+                ELSE
+                    EXEC sp_executesql
+                        N'INSERT dbo.Importaciones(CicloId,NombreArchivo,HashSha256,FilasProcesadas,PedidosProcesados,Usuario,Estado)
+                          VALUES(@Ciclo,@Nombre,@Hash,@Filas,@Pedidos,@Usuario,N''Completada'')',
+                        N'@Ciclo INT,@Nombre NVARCHAR(260),@Hash CHAR(64),@Filas INT,@Pedidos INT,@Usuario NVARCHAR(150)',
+                        @Ciclo=@Ciclo,@Nombre=@Nombre,@Hash=@Hash,@Filas=@Filas,@Pedidos=@Pedidos,@Usuario=@Usuario;";
+            using (SqlCommand cmd = new SqlCommand(consulta, c, t))
             {
                 cmd.Parameters.Add("@Ciclo", SqlDbType.Int).Value = cicloId;
                 cmd.Parameters.Add("@Nombre", SqlDbType.NVarChar, 260).Value = nombre;
                 cmd.Parameters.Add("@Hash", SqlDbType.Char, 64).Value = hash;
                 cmd.Parameters.Add("@Filas", SqlDbType.Int).Value = filas;
                 cmd.Parameters.Add("@Pedidos", SqlDbType.Int).Value = pedidos;
+                cmd.Parameters.Add("@Usuario", SqlDbType.NVarChar, 150).Value = string.IsNullOrWhiteSpace(usuario) ? "Usuario local" : usuario;
                 cmd.ExecuteNonQuery();
             }
         }

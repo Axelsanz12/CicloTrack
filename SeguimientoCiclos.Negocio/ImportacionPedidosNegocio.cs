@@ -21,7 +21,8 @@ namespace SeguimientoCiclos.Negocio
             int cicloId,
             int programaId,
             string nombreArchivo,
-            Stream archivo)
+            Stream archivo,
+            string usuario)
         {
             if (cicloId <= 0) throw new ArgumentException("Debe seleccionar un ciclo.");
             cicloNegocio.ValidarParaImportacion(cicloId, programaId);
@@ -42,14 +43,16 @@ namespace SeguimientoCiclos.Negocio
                 hash,
                 pedidos,
                 filas,
-                reemplazarPedidosAnteriores: true);
+                reemplazarPedidosAnteriores: true,
+                usuario: usuario);
         }
 
         public ResultadoImportacion ProcesarAustral(
             int cicloId,
             int programaId,
             string nombreArchivo,
-            Stream archivo)
+            Stream archivo,
+            string usuario)
         {
             if (cicloId <= 0) throw new ArgumentException("Debe seleccionar un ciclo.");
             cicloNegocio.ValidarParaImportacion(cicloId, programaId);
@@ -79,7 +82,8 @@ namespace SeguimientoCiclos.Negocio
                 hash,
                 pedidos,
                 filas,
-                reemplazarPedidosAnteriores: true);
+                reemplazarPedidosAnteriores: true,
+                usuario: usuario);
             resultado.PedidosFueraPlanificacion = pedidosFueraPlanificacion;
             return resultado;
         }
@@ -136,6 +140,16 @@ namespace SeguimientoCiclos.Negocio
             return cicloId <= 0
                 ? (DateTime?)null
                 : pedidoDatos.ObtenerFinPlanificacion(cicloId);
+        }
+
+        public System.Data.DataTable ObtenerUltimaImportacionRecetas(int cicloId)
+        {
+            return cicloId <= 0 ? new System.Data.DataTable() : pedidoDatos.ObtenerUltimaImportacionRecetas(cicloId);
+        }
+
+        public void RegistrarImportacionPlanificacion(int cicloId, string nombreArchivo, int filas, string usuario)
+        {
+            pedidoDatos.RegistrarImportacionPlanificacion(cicloId, nombreArchivo, filas, usuario);
         }
 
         public void Replanificar(

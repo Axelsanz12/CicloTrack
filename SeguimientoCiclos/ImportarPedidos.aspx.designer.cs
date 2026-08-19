@@ -19,5 +19,6 @@ namespace SeguimientoCiclos
         protected global::System.Web.UI.WebControls.Label lblObservacion;
         protected global::System.Web.UI.WebControls.TextBox txtObservacion;
         protected global::System.Web.UI.WebControls.Button btnValidar;
+        protected global::System.Web.UI.WebControls.GridView gvImportaciones;
     }
 }

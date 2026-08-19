@@ -15,6 +15,7 @@ namespace SeguimientoCiclos
             bool autenticado = Context.User != null && Context.User.Identity.IsAuthenticated;
             pnlUsuario.Visible = autenticado;
             pnlSalir.Visible = autenticado;
+            lnkTurnos.Visible = autenticado;
             lnkCiclos.Visible = autenticado && Context.User.IsInRole("Administrador");
             if (autenticado)
             {

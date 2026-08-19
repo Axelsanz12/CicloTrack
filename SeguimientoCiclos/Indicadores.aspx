@@ -24,6 +24,12 @@
                     <asp:DropDownList ID="ddlDia" runat="server" CssClass="form-select" data-filtro-dinamico="true" />
                 </div>
             </div>
+            <div class="mt-3">
+                <asp:Button ID="btnExportarExcel" runat="server" Text="Exportar Excel" CssClass="btn btn-outline-success me-2"
+                    OnClick="btnExportarExcel_Click" />
+                <asp:Button ID="btnExportarPdf" runat="server" Text="Exportar PDF" CssClass="btn btn-outline-danger"
+                    OnClick="btnExportarPdf_Click" />
+            </div>
         </div>
     </div>
 
@@ -33,7 +39,7 @@
 
     <asp:Panel ID="pnlIndicadores" runat="server" CssClass="row g-3 mb-4" Visible="false">
         <div class="col-6 col-lg-2"><div class="card shadow-sm h-100 indicador-card"><div class="card-body"><div class="text-muted small">Pedidos</div><asp:Label ID="lblPedidos" runat="server" CssClass="fs-3 fw-semibold text-primary" Text="0" /></div></div></div>
-        <div class="col-6 col-lg-2"><div class="card shadow-sm h-100 indicador-card"><div class="card-body"><div class="text-muted small">Guías generadas</div><asp:Label ID="lblGuias" runat="server" CssClass="fs-3 fw-semibold text-info" Text="0" /><span class="d-block small text-muted">Nro. entrega únicos</span></div></div></div>
+        <div class="col-6 col-lg-2"><div class="card shadow-sm h-100 indicador-card"><div class="card-body"><div class="text-muted small">Guías generadas</div><asp:Label ID="lblGuias" runat="server" CssClass="fs-3 fw-semibold text-info" Text="0" /><span class="d-block small text-muted"></span></div></div></div>
         <div class="col-6 col-lg-2"><div class="card shadow-sm h-100 indicador-card"><div class="card-body"><div class="text-muted small">Remitidos</div><asp:Label ID="lblRemitidos" runat="server" CssClass="fs-3 fw-semibold text-warning" Text="0" /><asp:Label ID="lblPorcentajeRemitidos" runat="server" CssClass="d-block small text-muted" Text="0%" /></div></div></div>
         <div class="col-6 col-lg-2"><div class="card shadow-sm h-100 indicador-card"><div class="card-body"><div class="text-muted small">Entregados</div><asp:Label ID="lblEntregados" runat="server" CssClass="fs-3 fw-semibold text-success" Text="0" /><asp:Label ID="lblPorcentajeEntregados" runat="server" CssClass="d-block small text-muted" Text="0%" /></div></div></div>
         <div class="col-6 col-lg-2"><div class="card shadow-sm h-100 indicador-card"><div class="card-body"><div class="text-muted small">Sin guía generada</div><asp:Label ID="lblSinGuia" runat="server" CssClass="fs-3 fw-semibold text-danger" Text="0" /></div></div></div>

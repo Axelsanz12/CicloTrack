@@ -109,6 +109,11 @@ namespace SeguimientoCiclos
                         return;
                     }
 
+                    importacionPedidosNegocio.RegistrarImportacionPlanificacion(
+                        cicloId,
+                        Path.GetFileName(fuArchivo.FileName),
+                        cantidad,
+                        ObtenerUsuario());
                     MostrarMensaje(
                         "Planificacion importada correctamente. APM guardados: " +
                         cantidad + ".", true);
@@ -122,10 +127,10 @@ namespace SeguimientoCiclos
                         programa, "Austral", StringComparison.OrdinalIgnoreCase)
                     ? importacionPedidosNegocio.ProcesarAustral(
                         cicloId, programaId, nombreArchivo,
-                        fuArchivo.FileContent)
+                        fuArchivo.FileContent, ObtenerUsuario())
                     : importacionPedidosNegocio.Procesar(
                         cicloId, programaId, nombreArchivo,
-                        fuArchivo.FileContent);
+                        fuArchivo.FileContent, ObtenerUsuario());
 
                 MostrarMensaje(
                     string.Format(
@@ -169,6 +174,15 @@ namespace SeguimientoCiclos
         {
             return Context.User != null && Context.User.IsInRole("Administrador");
         }
+
+        private string ObtenerUsuario()
+        {
+            return Context.User != null && Context.User.Identity != null &&
+                Context.User.Identity.IsAuthenticated
+                ? Context.User.Identity.Name
+                : "Usuario local";
+        }
+
 
         private bool EsArchivoValido()
         {

@@ -38,6 +38,19 @@ namespace SeguimientoCiclos.Negocio
                 : turnoDatos.ListarAnalistas(cicloId);
         }
 
+        public DataTable ListarParaExportar(
+            int cicloId,
+            string analista,
+            string estado,
+            DateTime? fechaPlanificada)
+        {
+            if (cicloId <= 0)
+                throw new ArgumentException("Debe seleccionar un ciclo.");
+
+            return turnoDatos.ListarParaExportar(
+                cicloId, analista, estado, fechaPlanificada);
+        }
+
         public DataTable ListarDias(int cicloId)
         {
             return cicloId <= 0

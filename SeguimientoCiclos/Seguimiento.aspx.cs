@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
+using System.Configuration;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 using SeguimientoCiclos.Dominio;
@@ -16,6 +17,8 @@ namespace SeguimientoCiclos
         private readonly ProgramaNegocio programaNegocio = new ProgramaNegocio();
         private readonly CicloNegocio cicloNegocio = new CicloNegocio();
         private readonly ImportacionPedidosNegocio pedidosNegocio = new ImportacionPedidosNegocio();
+        protected Panel pnlUltimaActualizacion;
+        protected Label lblUltimaActualizacion;
 
         protected void Page_Load(object sender, EventArgs e)
         {
@@ -29,6 +32,7 @@ namespace SeguimientoCiclos
                 CargarCiclos();
                 CargarDias();
                 CargarGrilla();
+                CargarUltimaActualizacion();
                 CargarAvisos();
             }
             else if (!string.IsNullOrWhiteSpace(Request.Form["filtroDinamico"]))
@@ -44,6 +48,7 @@ namespace SeguimientoCiclos
             CargarCiclos();
             CargarDias();
             CargarGrilla();
+            CargarUltimaActualizacion();
             CargarAvisos();
         }
 
@@ -54,6 +59,7 @@ namespace SeguimientoCiclos
             CargarConfiguracionCiclo();
             CargarDias();
             CargarGrilla();
+            CargarUltimaActualizacion();
         }
 
         protected void btnAplicarFiltros_Click(object sender, EventArgs e)
@@ -71,6 +77,7 @@ namespace SeguimientoCiclos
             txtNumeroGuia.Text = string.Empty;
             ReiniciarPaginacion();
             CargarGrilla();
+            CargarUltimaActualizacion();
             CargarAvisos();
         }
 
@@ -85,7 +92,26 @@ namespace SeguimientoCiclos
             CargarDias();
             RestaurarDiaSeleccionado(diaSeleccionado);
             CargarGrilla();
+            CargarUltimaActualizacion();
             CargarAvisos();
+        }
+
+        private void CargarUltimaActualizacion()
+        {
+            int cicloId;
+            pnlUltimaActualizacion.Visible = false;
+            if (!int.TryParse(ddlCiclo.SelectedValue, out cicloId)) return;
+
+            DataTable tabla = pedidosNegocio.ObtenerUltimaImportacionRecetas(cicloId);
+            if (tabla.Rows.Count == 0) return;
+            DataRow fila = tabla.Rows[0];
+            DateTime fecha = Convert.ToDateTime(fila["FechaCarga"]);
+            int desfase;
+            if (int.TryParse(ConfigurationManager.AppSettings["DesfaseHorarioServidor"], out desfase))
+                fecha = fecha.AddHours(desfase);
+            lblUltimaActualizacion.Text = fecha.ToString("dd/MM/yyyy HH:mm") + " · " +
+                Server.HtmlEncode(Convert.ToString(fila["NombreArchivo"]));
+            pnlUltimaActualizacion.Visible = true;
         }
 
         protected void gvSeguimiento_PageIndexChanging(object sender, GridViewPageEventArgs e)

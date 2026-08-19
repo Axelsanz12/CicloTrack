@@ -7,6 +7,20 @@
             Gestión de planificación, pedidos y turnos del programa Beta.
         </p>
     </section>
+    <asp:Panel ID="pnlEstadoOperativo" runat="server" CssClass="card shadow-sm border-0 mb-4" Visible="false">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div><h2 class="h5 mb-1">Estado operativo</h2><span class="text-muted">Vista rápida del ciclo activo.</span></div>
+                <span class="badge bg-success"><asp:Label ID="lblCicloActivo" runat="server" /></span>
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-4"><div class="p-3 bg-light rounded"><span class="small text-muted d-block">Pedidos cargados</span><strong class="fs-4"><asp:Label ID="lblPedidosActivos" runat="server" Text="0" /></strong></div></div>
+                <div class="col-sm-4"><div class="p-3 bg-light rounded"><span class="small text-muted d-block">Avance de entrega</span><strong class="fs-4 text-success"><asp:Label ID="lblAvanceActivo" runat="server" Text="0%" /></strong></div></div>
+                <div class="col-sm-4"><div class="p-3 bg-light rounded"><span class="small text-muted d-block">Cierre</span><strong class="fs-5"><asp:Label ID="lblCierreActivo" runat="server" /></strong></div></div>
+            </div>
+            <asp:Panel ID="pnlAlertasInicio" runat="server" CssClass="alert alert-warning mt-3 mb-0" Visible="false"><asp:Label ID="lblAlertasInicio" runat="server" /></asp:Panel>
+        </div>
+    </asp:Panel>
     <div class="row g-4 mt-1">
         <asp:Panel ID="pnlCiclos" runat="server" CssClass="col-md-6">
             <div class="card h-100 shadow-sm"><div class="card-body">

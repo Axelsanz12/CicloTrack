@@ -56,6 +56,92 @@ namespace SeguimientoCiclos
             CargarIndicadores();
         }
 
+        protected void btnExportarPdf_Click(object sender, EventArgs e)
+        {
+            int cicloId;
+            if (!int.TryParse(ddlCiclo.SelectedValue, out cicloId))
+                return;
+
+            int dia;
+            int? diaSeleccionado = int.TryParse(ddlDia.SelectedValue, out dia)
+                ? (int?)dia
+                : null;
+            DataTable tabla = pedidosNegocio.ListarSeguimiento(
+                cicloId, diaSeleccionado, "", "", "", "", "");
+            CumplimientoCiclo cumplimiento = CalcularCumplimiento(tabla);
+            ResumenPdf resumen = CrearResumenPdf(tabla);
+            IList<ExportacionPdf.Dato> indicadores = new List<ExportacionPdf.Dato>
+            {
+                new ExportacionPdf.Dato("Pedidos", resumen.Pedidos.ToString()),
+                new ExportacionPdf.Dato("Guías generadas", resumen.Guias.ToString()),
+                new ExportacionPdf.Dato("Remitidos", resumen.Remitidos.ToString()),
+                new ExportacionPdf.Dato("Entregados", resumen.Entregados.ToString()),
+                new ExportacionPdf.Dato("Sin guía generada", (resumen.Pedidos - resumen.Guias).ToString()),
+                new ExportacionPdf.Dato("Avance de entrega", Porcentaje(resumen.Entregados, resumen.Pedidos))
+            };
+            IList<ExportacionPdf.Dato> datosCumplimiento = new List<ExportacionPdf.Dato>
+            {
+                new ExportacionPdf.Dato("En fecha", cumplimiento.EnFecha + " (" + Porcentaje(cumplimiento.EnFecha, cumplimiento.Total) + ")"),
+                new ExportacionPdf.Dato("Fuera de fecha", cumplimiento.FueraDeFecha + " (" + Porcentaje(cumplimiento.FueraDeFecha, cumplimiento.Total) + ")"),
+                new ExportacionPdf.Dato("Pendientes", cumplimiento.Pendientes + " (" + Porcentaje(cumplimiento.Pendientes, cumplimiento.Total) + ")")
+            };
+            ExportacionPdf.DescargarIndicadores(
+                Response,
+                "Indicadores_" + ddlPrograma.SelectedItem.Text + "_" + ddlCiclo.SelectedItem.Text.Replace("/", "-"),
+                ddlPrograma.SelectedItem.Text,
+                ddlCiclo.SelectedItem.Text,
+                diaSeleccionado.HasValue ? "Día " + diaSeleccionado.Value : "Todo el ciclo",
+                indicadores,
+                datosCumplimiento,
+                ConstruirResumenDiario(cicloId, diaSeleccionado));
+        }
+
+        private static ResumenPdf CrearResumenPdf(DataTable tabla)
+        {
+            ResumenPdf resultado = new ResumenPdf();
+            ISet<string> pedidos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            ISet<string> remitidos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            ISet<string> entregados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            ISet<string> guias = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (DataRow fila in tabla.Rows)
+            {
+                string pedido = Convert.ToString(fila["NumeroPedidoMulti"]);
+                if (string.IsNullOrWhiteSpace(pedido) || !pedidos.Add(pedido.Trim())) continue;
+                if (!string.IsNullOrWhiteSpace(Convert.ToString(fila["Remito"]))) remitidos.Add(pedido.Trim());
+                if (string.Equals(Convert.ToString(fila["EstadoGuia"]).Trim(), "E", StringComparison.OrdinalIgnoreCase)) entregados.Add(pedido.Trim());
+                string guia = Convert.ToString(fila["NumeroEntrega"]);
+                if (!string.IsNullOrWhiteSpace(guia)) guias.Add(guia.Trim());
+            }
+            resultado.Pedidos = pedidos.Count; resultado.Guias = guias.Count; resultado.Remitidos = remitidos.Count; resultado.Entregados = entregados.Count;
+            return resultado;
+        }
+
+        private sealed class ResumenPdf
+        {
+            public int Pedidos; public int Guias; public int Remitidos; public int Entregados;
+        }
+
+        protected void btnExportarExcel_Click(object sender, EventArgs e)
+        {
+            int cicloId;
+            if (!int.TryParse(ddlCiclo.SelectedValue, out cicloId)) return;
+            int dia;
+            int? diaSeleccionado = int.TryParse(ddlDia.SelectedValue, out dia) ? (int?)dia : null;
+            ExportacionExcel.Exportar(this, ConstruirResumenDiario(cicloId, diaSeleccionado),
+                "Indicadores_" + ddlPrograma.SelectedItem.Text + "_" + ddlCiclo.SelectedItem.Text.Replace("/", "-"),
+                new ExportacionExcel.Columna("Dia", "Día"),
+                new ExportacionExcel.Columna("Fecha", "Fecha planificada"),
+                new ExportacionExcel.Columna("Pedidos", "Pedidos"),
+                new ExportacionExcel.Columna("Guias", "Guías generadas"),
+                new ExportacionExcel.Columna("Remitidos", "Remitidos"),
+                new ExportacionExcel.Columna("Entregados", "Entregados"),
+                new ExportacionExcel.Columna("Pendientes", "Sin guía generada"),
+                new ExportacionExcel.Columna("Avance", "Avance entrega"),
+                new ExportacionExcel.Columna("EnFecha", "Remitos en fecha"),
+                new ExportacionExcel.Columna("FueraFecha", "Remitos fuera de fecha"),
+                new ExportacionExcel.Columna("PendienteRemito", "Pendientes de remito"));
+        }
+
         private void ActualizarFiltrosDinamicos(string controlModificado)
         {
             if (string.Equals(controlModificado, ddlPrograma.UniqueID, StringComparison.Ordinal))
@@ -369,6 +455,14 @@ namespace SeguimientoCiclos
 
         private void CargarResumenDiario(int cicloId, int? diaSeleccionado)
         {
+            DataTable resultado = ConstruirResumenDiario(cicloId, diaSeleccionado);
+            gvResumenDiario.DataSource = resultado;
+            gvResumenDiario.DataBind();
+            CargarGraficoDiario(resultado);
+        }
+
+        private DataTable ConstruirResumenDiario(int cicloId, int? diaSeleccionado)
+        {
             DataTable resultado = new DataTable();
             resultado.Columns.Add("Dia", typeof(int));
             resultado.Columns.Add("Fecha", typeof(DateTime));
@@ -417,9 +511,7 @@ namespace SeguimientoCiclos
                 filaResultado["PendienteRemito"] = cumplimientoDia.Pendientes;
                 resultado.Rows.Add(filaResultado);
             }
-            gvResumenDiario.DataSource = resultado;
-            gvResumenDiario.DataBind();
-            CargarGraficoDiario(resultado);
+            return resultado;
         }
 
         private void CargarGraficoDiario(DataTable resumen)

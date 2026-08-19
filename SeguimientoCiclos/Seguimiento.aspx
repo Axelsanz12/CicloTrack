@@ -3,6 +3,9 @@
 <asp:Content ID="Contenido" ContentPlaceHolderID="MainContent" runat="server">
     <h1 class="h2">Seguimiento</h1>
     <p class="text-muted">Estado de los APM y pedidos del ciclo.</p>
+    <asp:Panel ID="pnlUltimaActualizacion" runat="server" Visible="false" CssClass="alert alert-info py-2 mb-3">
+        <strong>Última actualización de recetas:</strong> <asp:Label ID="lblUltimaActualizacion" runat="server" />
+    </asp:Panel>
     <input type="hidden" name="filtroDinamico" value="" />
     <asp:Panel ID="pnlMensaje" runat="server" Visible="false" CssClass="alert alert-danger">
         <asp:Label ID="lblMensaje" runat="server" />

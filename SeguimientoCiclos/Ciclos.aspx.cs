@@ -137,10 +137,15 @@ namespace SeguimientoCiclos
                     out pendienteId) ||
                 pendienteId != cicloId)
             {
+                int pedidos = cicloNegocio.ContarPedidos(cicloId);
                 Session[ClaveCicloPendienteEliminar] = cicloId;
                 CargarCiclos();
                 MostrarMensaje(
                     "Para confirmar, vuelva a hacer clic en 'Confirmar eliminación'.",
+                    false);
+                MostrarMensaje(
+                    "Se eliminará el ciclo y " + pedidos +
+                    " pedido(s) asociados. Haga clic otra vez en Confirmar eliminación.",
                     false);
                 return;
             }

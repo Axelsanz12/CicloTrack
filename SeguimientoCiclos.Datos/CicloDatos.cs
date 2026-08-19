@@ -129,6 +129,14 @@ namespace SeguimientoCiclos.Datos
             return tabla.Rows.Count == 0 ? null : Mapear(tabla.Rows[0]);
         }
 
+        public int ContarPedidos(int cicloId)
+        {
+            object resultado = accesoDatos.EjecutarEscalar(
+                "SELECT COUNT(1) FROM dbo.Pedidos WHERE CicloId = @CicloId;",
+                new SqlParameter("@CicloId", SqlDbType.Int) { Value = cicloId });
+            return Convert.ToInt32(resultado);
+        }
+
         public IList<Ciclo> ListarSimultaneos(int cicloId)
         {
             const string consulta =

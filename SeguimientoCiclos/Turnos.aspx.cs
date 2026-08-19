@@ -38,6 +38,10 @@ namespace SeguimientoCiclos
                 CargarDias();
                 CargarGrilla();
             }
+            else if (!string.IsNullOrWhiteSpace(Request.Form["turnoAutomatico"]))
+            {
+                GuardarTurnoAutomatico(Request.Form["turnoAutomatico"]);
+            }
             else if (!string.IsNullOrWhiteSpace(Request.Form["filtroDinamico"]))
             {
                 ActualizarFiltrosDinamicos(Request.Form["filtroDinamico"]);
@@ -95,8 +99,6 @@ namespace SeguimientoCiclos
                 (DropDownList)e.Row.FindControl("ddlFranja");
             DropDownList ddlEstadoTurno =
                 (DropDownList)e.Row.FindControl("ddlEstadoTurno");
-            Button btnGuardarTurno =
-                (Button)e.Row.FindControl("btnGuardarTurno");
             HiddenField hfFrecuencia =
                 (HiddenField)e.Row.FindControl("hfFrecuencia");
 
@@ -143,26 +145,11 @@ namespace SeguimientoCiclos
                 ddlFecha.Enabled = false;
                 ddlFranja.Enabled = false;
                 ddlEstadoTurno.Enabled = false;
-                btnGuardarTurno.Enabled = false;
-                btnGuardarTurno.Text = "Entregado";
-                btnGuardarTurno.CssClass = "btn btn-sm btn-success";
             }
         }
 
-        protected void gvTurnos_RowCommand(
-            object sender,
-            GridViewCommandEventArgs e)
+        private void GuardarTurnoDeFila(int pedidoId, GridViewRow fila)
         {
-            if (e.CommandName != "GuardarTurno") return;
-
-            int pedidoId;
-            if (!int.TryParse(Convert.ToString(e.CommandArgument), out pedidoId))
-            {
-                MostrarMensaje("El pedido seleccionado no es válido.", false);
-                return;
-            }
-
-            GridViewRow fila = (GridViewRow)((Button)e.CommandSource).NamingContainer;
             DropDownList ddlFecha =
                 (DropDownList)fila.FindControl("ddlFechaTurno");
             DropDownList ddlFranja =
@@ -192,12 +179,32 @@ namespace SeguimientoCiclos
                     hfFrecuencia.Value,
                     Feriados);
                 CargarGrilla();
-                MostrarMensaje("El turno se guardó correctamente.", true);
+                MostrarMensaje("El turno se actualizó automáticamente.", true);
             }
             catch (Exception ex)
             {
                 MostrarMensaje(ex.Message, false);
             }
+        }
+
+        private void GuardarTurnoAutomatico(string controlId)
+        {
+            foreach (GridViewRow fila in gvTurnos.Rows)
+            {
+                DropDownList fecha = (DropDownList)fila.FindControl("ddlFechaTurno");
+                DropDownList franja = (DropDownList)fila.FindControl("ddlFranja");
+                DropDownList estado = (DropDownList)fila.FindControl("ddlEstadoTurno");
+                if ((fecha != null && fecha.UniqueID == controlId) ||
+                    (franja != null && franja.UniqueID == controlId) ||
+                    (estado != null && estado.UniqueID == controlId))
+                {
+                    int pedidoId = Convert.ToInt32(gvTurnos.DataKeys[fila.RowIndex].Value);
+                    GuardarTurnoDeFila(pedidoId, fila);
+                    return;
+                }
+            }
+
+            MostrarMensaje("No se pudo identificar el turno a actualizar.", false);
         }
 
         protected void btnExportar_Click(object sender, EventArgs e)
@@ -209,7 +216,7 @@ namespace SeguimientoCiclos
                 return;
             }
 
-            DataTable tabla = turnoNegocio.Listar(
+            DataTable tabla = turnoNegocio.ListarParaExportar(
                 cicloId,
                 ddlAnalista.SelectedValue,
                 ddlEstado.SelectedValue,
@@ -218,21 +225,27 @@ namespace SeguimientoCiclos
                 this,
                 tabla,
                 "Turnos_" + DateTime.Now.ToString("yyyyMMdd_HHmm"),
-                new ExportacionExcel.Columna("Analista", "Analista"),
-                new ExportacionExcel.Columna("ClienteCodigo", "Cliente"),
-                new ExportacionExcel.Columna("Apm", "APM"),
-                new ExportacionExcel.Columna("Provincia", "Provincia"),
+                new ExportacionExcel.Columna("NroPed", "NroPed"),
+                new ExportacionExcel.Columna("Fecha", "Fecha"),
+                new ExportacionExcel.Columna("Fantasia", "Fantasia"),
+                new ExportacionExcel.Columna("Direccion", "Direccion"),
                 new ExportacionExcel.Columna("Localidad", "Localidad"),
-                new ExportacionExcel.Columna("FrecuenciaEntrega", "Frecuencia"),
-                new ExportacionExcel.Columna(
-                    "FechaPlanificada", "Día planificado"),
-                new ExportacionExcel.Columna(
-                    "NumeroEntrega", "Nro. entrega"),
-                new ExportacionExcel.Columna("FechaTurno", "Fecha de turno"),
-                new ExportacionExcel.Columna(
-                    "FranjaHoraria", "Rango horario"),
-                new ExportacionExcel.Columna(
-                    "EstadoTurno", "Estado de turno"));
+                new ExportacionExcel.Columna("CodPost", "CodPost"),
+                new ExportacionExcel.Columna("Sucursal", "Sucursal"),
+                new ExportacionExcel.Columna("Provincia", "Provincia"),
+                new ExportacionExcel.Columna("Remito", "Remito"),
+                new ExportacionExcel.Columna("FechaRemito", "Fecha remito"),
+                new ExportacionExcel.Columna("EstadoRem", "EstadoRem"),
+                new ExportacionExcel.Columna("NroEntrega", "Nro Entrega"),
+                new ExportacionExcel.Columna("FechaGuia", "Fecha guía"),
+                new ExportacionExcel.Columna("EstadoTurno", "Estado"),
+                new ExportacionExcel.Columna("Cantidad", "Cant"),
+                new ExportacionExcel.Columna("Descripcion", "Descrip"),
+                new ExportacionExcel.Columna("Turno", "Turno"),
+                new ExportacionExcel.Columna("Horario", "Horario"),
+                new ExportacionExcel.Columna("Analista", "Analista"),
+                new ExportacionExcel.Columna("Frecuencia", "Frecuencia"),
+                new ExportacionExcel.Columna("Observaciones", "Observaciones"));
         }
 
         private void CargarProgramas()

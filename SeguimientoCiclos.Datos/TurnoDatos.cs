@@ -105,6 +105,66 @@ namespace SeguimientoCiclos.Datos
                 new SqlParameter("@CicloId", SqlDbType.Int) { Value = cicloId });
         }
 
+        public DataTable ListarParaExportar(
+            int cicloId,
+            string analista,
+            string estado,
+            DateTime? fechaPlanificada)
+        {
+            const string consulta = @"
+                ;WITH Detalles AS
+                (
+                    SELECT PD.PedidoId,
+                           SUM(ISNULL(PD.Cantidad, 0)) AS Cantidad,
+                           STUFF((SELECT N' | ' + ISNULL(PD2.Descripcion, N'')
+                                  FROM dbo.PedidoDetalles PD2
+                                  WHERE PD2.PedidoId = PD.PedidoId
+                                    AND NULLIF(LTRIM(RTRIM(PD2.Descripcion)), N'') IS NOT NULL
+                                  FOR XML PATH(N''), TYPE).value(N'.', N'nvarchar(max)'), 1, 3, N'') AS Descripcion
+                    FROM dbo.PedidoDetalles PD
+                    GROUP BY PD.PedidoId
+                )
+                SELECT P.NumeroPedidoMulti AS NroPed, P.Fecha, CA.Fantasia, P.Direccion,
+                       COALESCE(NULLIF(P.Localidad, N''), CA.Localidad) AS Localidad,
+                       COALESCE(NULLIF(P.CodigoPostal, N''), CA.CodigoPostal) AS CodPost,
+                       COALESCE(NULLIF(P.SucursalDestino, N''), CA.SucursalDestino) AS Sucursal,
+                       COALESCE(NULLIF(P.Provincia, N''), CA.Provincia) AS Provincia,
+                       P.Remito, P.FechaRemito, P.EstadoRemito AS EstadoRem,
+                       P.NumeroEntrega AS NroEntrega, P.FechaOl AS FechaGuia,
+                       CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(P.EstadoGuia, N'')))) = N'E'
+                                  OR ISNULL(T.Estado, N'') = N'Entregado' THEN N'Entregado'
+                            ELSE ISNULL(T.Estado, N'Pendiente') END AS EstadoTurno,
+                       ISNULL(D.Cantidad, 0) AS Cantidad, D.Descripcion,
+                       T.FechaTurno AS Turno, T.FranjaHoraria AS Horario,
+                       CASE WHEN UPPER(ISNULL(CA.Analista, N'')) LIKE N'%XLOOKUP%'
+                                THEN N'Sin asignar' ELSE CA.Analista END AS Analista,
+                       CA.FrecuenciaEntrega AS Frecuencia, P.Observaciones
+                FROM dbo.Pedidos P
+                INNER JOIN dbo.CicloApm CA ON CA.Id = P.CicloApmId
+                INNER JOIN dbo.Ciclos C ON C.Id = P.CicloId
+                INNER JOIN dbo.Programas PR ON PR.Id = C.ProgramaId
+                LEFT JOIN dbo.Turnos T ON T.PedidoId = P.Id
+                LEFT JOIN Detalles D ON D.PedidoId = P.Id
+                WHERE P.CicloId = @CicloId AND PR.Nombre = N'Beta'
+                  AND NULLIF(LTRIM(RTRIM(P.NumeroEntrega)), N'') IS NOT NULL
+                  AND (@Analista = N'' OR ISNULL(CA.Analista, N'') = @Analista)
+                  AND (@FechaPlanificada IS NULL OR P.FechaPlanificada = @FechaPlanificada)
+                  AND (@Estado = N'' OR CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(P.EstadoGuia, N'')))) = N'E'
+                                               OR ISNULL(T.Estado, N'') = N'Entregado' THEN N'Entregado'
+                                              ELSE ISNULL(T.Estado, N'Pendiente') END = @Estado)
+                ORDER BY CA.Analista, CA.Fantasia, P.NumeroPedidoMulti;";
+
+            return accesoDatos.EjecutarConsulta(
+                consulta,
+                new SqlParameter("@CicloId", SqlDbType.Int) { Value = cicloId },
+                new SqlParameter("@Analista", SqlDbType.NVarChar, 150) { Value = analista ?? string.Empty },
+                new SqlParameter("@Estado", SqlDbType.NVarChar, 30) { Value = estado ?? string.Empty },
+                new SqlParameter("@FechaPlanificada", SqlDbType.Date)
+                {
+                    Value = fechaPlanificada.HasValue ? (object)fechaPlanificada.Value.Date : DBNull.Value
+                });
+        }
+
         public DataTable ListarDias(int cicloId)
         {
             const string consulta = @"
@@ -148,6 +208,17 @@ namespace SeguimientoCiclos.Datos
                         N'El pedido ya está entregado y no puede modificarse.',
                         16,
                         1);
+                    RETURN;
+                END;
+
+                IF NOT EXISTS
+                (
+                    SELECT 1 FROM dbo.Pedidos
+                    WHERE Id = @PedidoId
+                      AND NULLIF(LTRIM(RTRIM(NumeroEntrega)), N'') IS NOT NULL
+                )
+                BEGIN
+                    RAISERROR(N'El pedido no tiene guía generada y no puede turnarse.', 16, 1);
                     RETURN;
                 END;
 

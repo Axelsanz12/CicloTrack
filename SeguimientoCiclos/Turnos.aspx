@@ -8,6 +8,7 @@
     </p>
 
     <input type="hidden" name="filtroDinamico" value="" />
+    <input type="hidden" name="turnoAutomatico" value="" />
     <asp:Panel ID="pnlMensaje" runat="server" Visible="false" role="alert">
         <asp:Label ID="lblMensaje" runat="server" />
     </asp:Panel>
@@ -97,9 +98,28 @@
             PageSize="20"
             OnPageIndexChanging="gvTurnos_PageIndexChanging"
             OnRowDataBound="gvTurnos_RowDataBound"
-            OnRowCommand="gvTurnos_RowCommand"
             EmptyDataText="No hay pedidos para los filtros seleccionados.">
             <Columns>
+                <asp:TemplateField HeaderText="Estado de turno">
+                    <ItemTemplate>
+                        <asp:DropDownList ID="ddlEstadoTurno" runat="server" CssClass="form-select form-select-sm"
+                            data-turno-automatico="true">
+                            <asp:ListItem Text="Pendiente" Value="Pendiente" />
+                            <asp:ListItem Text="Espera de confirmación" Value="Espera de confirmación" />
+                            <asp:ListItem Text="Turnado" Value="Turnado" />
+                            <asp:ListItem Text="Entregado" Value="Entregado" />
+                        </asp:DropDownList>
+                        <asp:HiddenField ID="hfFrecuencia" runat="server" />
+                    </ItemTemplate>
+                </asp:TemplateField>
+                <asp:TemplateField HeaderText="Turno">
+                    <ItemTemplate><asp:DropDownList ID="ddlFechaTurno" runat="server" CssClass="form-select form-select-sm"
+                        data-turno-automatico="true" /></ItemTemplate>
+                </asp:TemplateField>
+                <asp:TemplateField HeaderText="Horario">
+                    <ItemTemplate><asp:DropDownList ID="ddlFranja" runat="server" CssClass="form-select form-select-sm"
+                        data-turno-automatico="true" /></ItemTemplate>
+                </asp:TemplateField>
                 <asp:BoundField DataField="Analista" HeaderText="Analista" />
                 <asp:BoundField DataField="ClienteCodigo" HeaderText="Cliente" />
                 <asp:BoundField DataField="Apm" HeaderText="APM" />
@@ -110,40 +130,6 @@
                     HeaderText="Día planificado"
                     DataFormatString="{0:dd/MM/yyyy}" />
                 <asp:BoundField DataField="NumeroEntrega" HeaderText="Nro. entrega" />
-                <asp:TemplateField HeaderText="Fecha de turno">
-                    <ItemTemplate>
-                        <asp:DropDownList ID="ddlFechaTurno" runat="server"
-                            CssClass="form-select form-select-sm" />
-                    </ItemTemplate>
-                </asp:TemplateField>
-                <asp:TemplateField HeaderText="Rango horario">
-                    <ItemTemplate>
-                        <asp:DropDownList ID="ddlFranja" runat="server"
-                            CssClass="form-select form-select-sm" />
-                    </ItemTemplate>
-                </asp:TemplateField>
-                <asp:TemplateField HeaderText="Estado de turno">
-                    <ItemTemplate>
-                        <asp:DropDownList ID="ddlEstadoTurno" runat="server"
-                            CssClass="form-select form-select-sm">
-                            <asp:ListItem Text="Pendiente" Value="Pendiente" />
-                            <asp:ListItem Text="Espera de confirmación"
-                                Value="Espera de confirmación" />
-                            <asp:ListItem Text="Turnado" Value="Turnado" />
-                            <asp:ListItem Text="Entregado" Value="Entregado" />
-                        </asp:DropDownList>
-                        <asp:HiddenField ID="hfFrecuencia" runat="server" />
-                    </ItemTemplate>
-                </asp:TemplateField>
-                <asp:TemplateField HeaderText="Acción">
-                    <ItemTemplate>
-                        <asp:Button ID="btnGuardarTurno" runat="server"
-                            CssClass="btn btn-sm btn-primary"
-                            Text="Guardar"
-                            CommandName="GuardarTurno"
-                            CommandArgument='<%# Eval("PedidoId") %>' />
-                    </ItemTemplate>
-                </asp:TemplateField>
             </Columns>
             <PagerStyle CssClass="pagination-container" />
         </asp:GridView>

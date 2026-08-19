@@ -28,13 +28,6 @@ namespace SeguimientoCiclos
         protected void Application_AuthorizeRequest(object sender, EventArgs e)
         {
             string ruta = Request.AppRelativeCurrentExecutionFilePath ?? string.Empty;
-            if (ruta.Equals("~/Turnos.aspx", StringComparison.OrdinalIgnoreCase))
-            {
-                Response.Redirect("~/Inicio.aspx", false);
-                Context.ApplicationInstance.CompleteRequest();
-                return;
-            }
-
             if (!ruta.EndsWith(".aspx", StringComparison.OrdinalIgnoreCase) ||
                 ruta.Equals("~/Login.aspx", StringComparison.OrdinalIgnoreCase) ||
                 (Context.User != null && Context.User.Identity.IsAuthenticated))

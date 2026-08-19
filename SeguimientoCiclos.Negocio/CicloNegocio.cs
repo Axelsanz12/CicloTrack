@@ -34,6 +34,11 @@ namespace SeguimientoCiclos.Negocio
             return cicloId <= 0 ? null : cicloDatos.ObtenerPorId(cicloId);
         }
 
+        public int ContarPedidos(int cicloId)
+        {
+            return cicloId <= 0 ? 0 : cicloDatos.ContarPedidos(cicloId);
+        }
+
         public IList<Ciclo> ListarSimultaneos(int cicloId)
         {
             return cicloId <= 0
