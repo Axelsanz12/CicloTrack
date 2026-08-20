@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
 using System.Globalization;
+using System.Web;
+using System.Web.Services;
 using System.Web.UI.WebControls;
 using SeguimientoCiclos.Negocio;
 
@@ -37,10 +39,6 @@ namespace SeguimientoCiclos
                 CargarAnalistas();
                 CargarDias();
                 CargarGrilla();
-            }
-            else if (!string.IsNullOrWhiteSpace(Request.Form["turnoAutomatico"]))
-            {
-                GuardarTurnoAutomatico(Request.Form["turnoAutomatico"]);
             }
             else if (!string.IsNullOrWhiteSpace(Request.Form["filtroDinamico"]))
             {
@@ -99,17 +97,29 @@ namespace SeguimientoCiclos
                 (DropDownList)e.Row.FindControl("ddlFranja");
             DropDownList ddlEstadoTurno =
                 (DropDownList)e.Row.FindControl("ddlEstadoTurno");
-            HiddenField hfFrecuencia =
-                (HiddenField)e.Row.FindControl("hfFrecuencia");
+            Label lblDisponibleDesde =
+                (Label)e.Row.FindControl("lblDisponibleDesde");
 
-            hfFrecuencia.Value = frecuencia;
+            string pedidoId = Convert.ToString(datos["PedidoId"]);
+            ddlFecha.Attributes["data-pedido-id"] = pedidoId;
+            ddlFranja.Attributes["data-pedido-id"] = pedidoId;
+            ddlEstadoTurno.Attributes["data-pedido-id"] = pedidoId;
+            DateTime? fechaGuia = datos["FechaGuia"] == DBNull.Value
+                ? (DateTime?)null
+                : Convert.ToDateTime(datos["FechaGuia"]).Date;
+            int? slaHoras = datos["TiempoEntregaHoras"] == DBNull.Value
+                ? (int?)null
+                : Convert.ToInt32(datos["TiempoEntregaHoras"]);
+            DateTime? fechaDisponible = turnoNegocio.CalcularFechaDisponible(
+                fechaGuia, slaHoras, Feriados);
+            lblDisponibleDesde.Text = fechaDisponible.HasValue
+                ? fechaDisponible.Value.ToString("dd/MM/yyyy")
+                : "Sin fecha de guía";
             ddlFecha.Items.Add(new ListItem("Seleccione...", string.Empty));
-            if (datos["FechaPlanificada"] != DBNull.Value)
+            if (fechaDisponible.HasValue)
             {
-                DateTime fechaBase =
-                    Convert.ToDateTime(datos["FechaPlanificada"]).Date;
                 foreach (DateTime fecha in turnoNegocio.ObtenerFechasDisponibles(
-                    frecuencia, fechaBase, Feriados, 12))
+                    frecuencia, fechaDisponible.Value, Feriados, 12))
                 {
                     ddlFecha.Items.Add(new ListItem(
                         fecha.ToString(
@@ -120,7 +130,8 @@ namespace SeguimientoCiclos
             }
 
             ddlFranja.Items.Add(new ListItem("Seleccione...", string.Empty));
-            foreach (string franja in turnoNegocio.ObtenerFranjas(frecuencia))
+            foreach (string franja in turnoNegocio.ObtenerFranjas(
+                frecuencia, Convert.ToString(datos["Apm"])))
                 ddlFranja.Items.Add(new ListItem(franja, franja));
 
             string fechaGuardada = datos["FechaTurno"] == DBNull.Value
@@ -146,65 +157,6 @@ namespace SeguimientoCiclos
                 ddlFranja.Enabled = false;
                 ddlEstadoTurno.Enabled = false;
             }
-        }
-
-        private void GuardarTurnoDeFila(int pedidoId, GridViewRow fila)
-        {
-            DropDownList ddlFecha =
-                (DropDownList)fila.FindControl("ddlFechaTurno");
-            DropDownList ddlFranja =
-                (DropDownList)fila.FindControl("ddlFranja");
-            DropDownList ddlEstadoTurno =
-                (DropDownList)fila.FindControl("ddlEstadoTurno");
-            HiddenField hfFrecuencia =
-                (HiddenField)fila.FindControl("hfFrecuencia");
-
-            DateTime fecha;
-            DateTime? fechaTurno = DateTime.TryParseExact(
-                ddlFecha.SelectedValue,
-                "yyyy-MM-dd",
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.None,
-                out fecha)
-                    ? (DateTime?)fecha
-                    : null;
-
-            try
-            {
-                turnoNegocio.Guardar(
-                    pedidoId,
-                    fechaTurno,
-                    ddlFranja.SelectedValue,
-                    ddlEstadoTurno.SelectedValue,
-                    hfFrecuencia.Value,
-                    Feriados);
-                CargarGrilla();
-                MostrarMensaje("El turno se actualizó automáticamente.", true);
-            }
-            catch (Exception ex)
-            {
-                MostrarMensaje(ex.Message, false);
-            }
-        }
-
-        private void GuardarTurnoAutomatico(string controlId)
-        {
-            foreach (GridViewRow fila in gvTurnos.Rows)
-            {
-                DropDownList fecha = (DropDownList)fila.FindControl("ddlFechaTurno");
-                DropDownList franja = (DropDownList)fila.FindControl("ddlFranja");
-                DropDownList estado = (DropDownList)fila.FindControl("ddlEstadoTurno");
-                if ((fecha != null && fecha.UniqueID == controlId) ||
-                    (franja != null && franja.UniqueID == controlId) ||
-                    (estado != null && estado.UniqueID == controlId))
-                {
-                    int pedidoId = Convert.ToInt32(gvTurnos.DataKeys[fila.RowIndex].Value);
-                    GuardarTurnoDeFila(pedidoId, fila);
-                    return;
-                }
-            }
-
-            MostrarMensaje("No se pudo identificar el turno a actualizar.", false);
         }
 
         protected void btnExportar_Click(object sender, EventArgs e)
@@ -417,7 +369,9 @@ namespace SeguimientoCiclos
         {
             pnlMensaje.Visible = true;
             pnlMensaje.CssClass =
-                correcto ? "alert alert-success" : "alert alert-danger";
+                correcto
+                    ? "notificacion-turnos-datos notificacion-turnos-exito"
+                    : "notificacion-turnos-datos notificacion-turnos-error";
             lblMensaje.Text = Server.HtmlEncode(mensaje);
         }
 
@@ -441,6 +395,66 @@ namespace SeguimientoCiclos
             if (!string.IsNullOrWhiteSpace(valor) &&
                 lista.Items.FindByValue(valor) == null)
                 lista.Items.Add(new ListItem(texto, valor));
+        }
+
+        [WebMethod]
+        public static ResultadoGuardadoTurno GuardarTurnoAjax(
+            int pedidoId,
+            string fechaTurno,
+            string franjaHoraria,
+            string estado)
+        {
+            try
+            {
+                HttpContext contexto = HttpContext.Current;
+                if (contexto == null || contexto.User == null ||
+                    !contexto.User.Identity.IsAuthenticated)
+                    return ResultadoGuardadoTurno.Error("La sesión expiró. Ingrese nuevamente.");
+
+                if (!string.Equals(contexto.Request.HttpMethod, "POST",
+                    StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(contexto.Request.Headers["X-Requested-With"],
+                        "XMLHttpRequest", StringComparison.OrdinalIgnoreCase))
+                    return ResultadoGuardadoTurno.Error("Solicitud no válida.");
+
+                DateTime fecha;
+                DateTime? fechaSeleccionada = DateTime.TryParseExact(
+                    fechaTurno,
+                    "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out fecha)
+                        ? (DateTime?)fecha
+                        : null;
+                TurnoNegocio negocio = new TurnoNegocio();
+                negocio.GuardarDesdePedido(
+                    pedidoId,
+                    fechaSeleccionada,
+                    franjaHoraria,
+                    estado,
+                    negocio.ListarFeriados());
+                return ResultadoGuardadoTurno.Exito("Turno guardado.");
+            }
+            catch (Exception ex)
+            {
+                return ResultadoGuardadoTurno.Error(ex.Message);
+            }
+        }
+    }
+
+    public class ResultadoGuardadoTurno
+    {
+        public bool Correcto { get; set; }
+        public string Mensaje { get; set; }
+
+        public static ResultadoGuardadoTurno Exito(string mensaje)
+        {
+            return new ResultadoGuardadoTurno { Correcto = true, Mensaje = mensaje };
+        }
+
+        public static ResultadoGuardadoTurno Error(string mensaje)
+        {
+            return new ResultadoGuardadoTurno { Correcto = false, Mensaje = mensaje };
         }
     }
 }

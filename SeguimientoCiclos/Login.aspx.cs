@@ -76,6 +76,10 @@ namespace SeguimientoCiclos
                 Coincide(hash, "Seguridad.Invitado.PasswordHash"))
                 return "Invitado";
 
+            if (Coincide(usuario, "Seguridad.Customer.Usuario") &&
+                Coincide(hash, "Seguridad.Customer.PasswordHash"))
+                return "Customer";
+
             return null;
         }
 

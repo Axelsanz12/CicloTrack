@@ -13,6 +13,8 @@ TestResults/
 
 # Local analysis artifacts
 .spreadsheet-analysis/
+output/
+tmp/
 
 # Local configuration and deployment credentials
 SeguimientoCiclos/App_Data/seguridad.config

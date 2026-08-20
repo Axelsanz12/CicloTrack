@@ -376,20 +376,25 @@ namespace SeguimientoCiclos.Datos
                 : Convert.ToDateTime(resultado);
         }
 
-        public ISet<string> ListarClientesDelCiclo(int cicloId)
+        public IDictionary<string, string> ListarClientesYFantasiasDelCiclo(
+            int cicloId)
         {
-            const string consulta =
-                "SELECT ClienteCodigo FROM dbo.CicloApm WHERE CicloId = @CicloId;";
+            const string consulta = @"
+                SELECT ClienteCodigo, Fantasia
+                FROM dbo.CicloApm
+                WHERE CicloId = @CicloId;";
             DataTable tabla = accesoDatos.EjecutarConsulta(
                 consulta,
                 new SqlParameter("@CicloId", SqlDbType.Int) { Value = cicloId });
-            ISet<string> clientes = new HashSet<string>(
-                StringComparer.OrdinalIgnoreCase);
+            IDictionary<string, string> clientes =
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (DataRow fila in tabla.Rows)
             {
-                string cliente = Convert.ToString(fila["ClienteCodigo"]);
-                if (!string.IsNullOrWhiteSpace(cliente))
-                    clientes.Add(cliente.Trim());
+                string cliente = Convert.ToString(fila["ClienteCodigo"]).Trim();
+                string fantasia = Convert.ToString(fila["Fantasia"]).Trim();
+                if (cliente.Length > 0 && fantasia.Length > 0 &&
+                    !clientes.ContainsKey(cliente))
+                    clientes.Add(cliente, fantasia);
             }
             return clientes;
         }
@@ -741,6 +746,7 @@ namespace SeguimientoCiclos.Datos
                           SELECT 1
                           FROM dbo.Feriados F
                           WHERE F.Fecha = DATEADD(DAY, Numero, @FechaInicio)
+                            AND UPPER(ISNULL(F.Descripcion, N'')) NOT LIKE N'%NO LABORABLE%'
                       )
                 )
                 UPDATE P

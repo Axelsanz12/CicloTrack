@@ -40,7 +40,6 @@
     <Compile Include="CicloNegocio.cs" />
     <Compile Include="ImportacionPlanificacionNegocio.cs" />
     <Compile Include="ImportacionPedidosNegocio.cs" />
-    <Compile Include="ImportacionTurnosNegocio.cs" />
     <Compile Include="ProgramaNegocio.cs" />
     <Compile Include="TurnoNegocio.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

@@ -67,8 +67,30 @@ namespace SeguimientoCiclos.Negocio
             archivo.Position = 0;
             int filas;
             IList<Pedido> pedidos = LeerAustral(archivo, out filas);
-            ISet<string> clientesPlanificados =
-                pedidoDatos.ListarClientesDelCiclo(cicloId);
+            IDictionary<string, string> padron =
+                pedidoDatos.ListarClientesYFantasiasDelCiclo(cicloId);
+            ISet<string> clientesPlanificados = new HashSet<string>(
+                padron.Keys, StringComparer.OrdinalIgnoreCase);
+            IDictionary<string, string> clientesPorFantasia =
+                CrearIndiceClientesPorFantasia(padron);
+
+            foreach (Pedido pedido in pedidos)
+            {
+                if (clientesPlanificados.Contains(
+                    (pedido.ClienteCodigo ?? string.Empty).Trim()))
+                    continue;
+
+                string clientePlanificado;
+                if (clientesPorFantasia.TryGetValue(
+                    ClaveFantasiaAustral(pedido.Fantasia),
+                    out clientePlanificado))
+                {
+                    // La descarga de Austral puede renovar el código del
+                    // cliente. Se conserva el código del ciclo para enlazar
+                    // el pedido al APM correcto.
+                    pedido.ClienteCodigo = clientePlanificado;
+                }
+            }
             int pedidosFueraPlanificacion = pedidos.Count;
             pedidos = pedidos.Where(x => clientesPlanificados.Contains(
                 (x.ClienteCodigo ?? string.Empty).Trim())).ToList();
@@ -86,6 +108,25 @@ namespace SeguimientoCiclos.Negocio
                 usuario: usuario);
             resultado.PedidosFueraPlanificacion = pedidosFueraPlanificacion;
             return resultado;
+        }
+
+        private static IDictionary<string, string> CrearIndiceClientesPorFantasia(
+            IDictionary<string, string> padron)
+        {
+            return padron
+                .Select(x => new
+                {
+                    Cliente = x.Key,
+                    Clave = ClaveFantasiaAustral(x.Value)
+                })
+                .Where(x => x.Cliente.Length > 0 && x.Clave.Length > 0)
+                .GroupBy(x => x.Clave, StringComparer.OrdinalIgnoreCase)
+                // El nombre es respaldo únicamente si identifica a un APM.
+                .Where(x => x.Count() == 1)
+                .ToDictionary(
+                    x => x.Key,
+                    x => x.First().Cliente,
+                    StringComparer.OrdinalIgnoreCase);
         }
 
         public System.Data.DataTable ListarSeguimiento(
@@ -247,6 +288,12 @@ namespace SeguimientoCiclos.Negocio
             Stream archivo,
             out int filasProcesadas)
         {
+            // La descarga actual de Austral conserva la extensión .xls, pero
+            // se entrega como una tabla HTML. Se procesa con el lector de
+            // tablas para respetar sus encabezados y no interpretarla como CSV.
+            if (EsTablaHtml(archivo))
+                return LeerTablaHtml(archivo, out filasProcesadas);
+
             IDictionary<string, Pedido> agrupados =
                 new Dictionary<string, Pedido>(StringComparer.OrdinalIgnoreCase);
             filasProcesadas = 0;
@@ -553,6 +600,21 @@ namespace SeguimientoCiclos.Negocio
                 .Replace(" ", string.Empty)
                 .Replace("_", string.Empty)
                 .ToUpperInvariant();
+        }
+
+        private static string ClaveFantasiaAustral(string valor)
+        {
+            string sinAcentos = new string((valor ?? string.Empty)
+                .Normalize(NormalizationForm.FormD)
+                .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) !=
+                    UnicodeCategory.NonSpacingMark)
+                .ToArray());
+            return string.Join(" ", Regex.Matches(
+                    sinAcentos.ToUpperInvariant(), @"[A-Z0-9]+")
+                .Cast<Match>()
+                .Select(x => x.Value)
+                .Distinct()
+                .OrderBy(x => x));
         }
 
         private static string Valor(string[] valores, int indice)

@@ -17,6 +17,44 @@ namespace SeguimientoCiclos.Negocio
             "Turnado"
         };
 
+        // Horarios informados en "Horario de interior.xlsx". Se compara por
+        // APM normalizado para que las tildes y mayúsculas no afecten el cruce.
+        private static readonly ISet<string> ApmInteriorManana =
+            new HashSet<string>(StringComparer.Ordinal)
+            {
+                "FUHR NICOLAS", "CIVAROLI GUILLERMO", "ALMEYRA PABLO FERNANDO",
+                "GIACOMICH PABLO SEBASTIAN", "TRAVERSARO LUIS", "RAGGIO HECTOR AGUSTIN",
+                "BATTISTUTTI ALEJANDRO", "ROSSI JULIAN ANDRES", "GRANDE FEDERICO",
+                "CEPERO ROMAN", "MARAGNI IGNACIO", "MENDEZ FIRPO DANIEL",
+                "FERRANDO TOMAS", "FERNANDOIS LUIS", "ARRUBIA EMILIANO",
+                "LOREA LEOPOLDO", "TRUJILLO CLAUDIO MARTIN", "VISPO ALEJANDRO",
+                "SCEVOLA AGUSTIN", "SALERNO WALTER RUBEN", "ROCCA FEDERICO",
+                "PRINGLES HECTOR", "QUIROGA ORLANDO DANIEL", "DE MARCO ARMANDO",
+                "DE LOS RIOS FEDERICO", "FARRUGGIA PABLO", "LUNA JUAN CARLOS",
+                "QUEUPAN MARCELA ALEJANDRA", "MAGRI MARIO RAUL", "MINO ALEJANDRO FABIAN",
+                "CRETTON VICTOR MANUEL", "BELLA EDUARDO ALBERTO", "CALDERON GUSTAVO",
+                "KRIEGER TOMAS", "RAPALLO SERGIO", "CORDOBA MARIO FERNANDO",
+                "CLAROS RODRIGO MARTIN", "CARPINO MOLL JORGE", "BALMACEDA CUELLO",
+                "GATTI LEONARDO ABEL", "MARSETTI FEDERICO ANDRES",
+                "CUCCHIETTI FERNANDO GABRIEL"
+            };
+
+        private static readonly ISet<string> ApmInteriorTarde =
+            new HashSet<string>(StringComparer.Ordinal)
+            {
+                "MORALES SERGIO JAVIER", "CAUCINO NICOLAS JORGE", "VILLADA MAXIMILIANO",
+                "PICONE FEDERICO DANIEL", "DE LA COLINA RAMIRO", "VELAZCO GABRIEL",
+                "ROSSIA FEDERICO", "RIQUELME LEANDRO DANIEL", "SILVESTRIN SANTIAGO",
+                "FLORES RODRIGO NICOLAS", "AQUEVEQUE NESTOR DARIO", "MARTINEZ LUIS MARIA",
+                "BENOLOL SERGIO", "SANCHEZ DIEGO", "GNUS MARCELO", "KULCHAR MARTIN ELIAS",
+                "JUAREZ PABLO ADRIAN", "RICOBELLI MATIAS", "VALLEJOS JORGE",
+                "REDONDO JUAN CARLOS", "PORFIRI EDGARDO", "GOMEZ AYALA DANTE",
+                "CUZZOLINO GERMAN", "LORENZO FACUNDO", "TUDOR RICARDO",
+                "PELLEGRINI RAUL GERARDO", "VERASALUCE FERNANDO", "CABELLO ALFREDO GONZALO",
+                "MOTTOLA ERNESTO", "AREDES PATRICIO BENJAMIN", "LEVY ALEJANDRO ANTONIO",
+                "TAMER GUILLERMO OMAR", "COLUCCI FEDERICO", "VILLAGRA RAUL ENRIQUE"
+            };
+
         private readonly TurnoDatos turnoDatos = new TurnoDatos();
 
         public DataTable Listar(
@@ -92,20 +130,49 @@ namespace SeguimientoCiclos.Negocio
             return resultado;
         }
 
-        public IList<string> ObtenerFranjas(string frecuencia)
+        public DateTime? CalcularFechaDisponible(
+            DateTime? fechaGuia,
+            int? slaHoras,
+            ISet<DateTime> feriados)
         {
-            IList<string> franjas = new List<string>();
-            if (Normalizar(frecuencia).Contains("solo por la tarde"))
+            if (!fechaGuia.HasValue)
+                return null;
+
+            // El SLA se expresa en horas: cada bloque de 24 horas representa
+            // un día hábil de espera desde la Fecha_OL de la receta.
+            int diasHabiles = slaHoras.HasValue && slaHoras.Value > 0
+                ? (int)Math.Ceiling(slaHoras.Value / 24m)
+                : 0;
+            DateTime fecha = fechaGuia.Value.Date;
+
+            while (diasHabiles > 0)
             {
-                franjas.Add("12:00 a 16:00");
-                franjas.Add("16:00 a 20:00");
-                return franjas;
+                fecha = fecha.AddDays(1);
+                if (fecha.DayOfWeek != DayOfWeek.Saturday &&
+                    fecha.DayOfWeek != DayOfWeek.Sunday &&
+                    !feriados.Contains(fecha))
+                {
+                    diasHabiles--;
+                }
             }
 
-            franjas.Add("08:00 a 12:00");
-            franjas.Add("12:00 a 16:00");
-            franjas.Add("16:00 a 20:00");
-            return franjas;
+            return fecha;
+        }
+
+        public IList<string> ObtenerFranjas(string frecuencia, string apm)
+        {
+            string apmNormalizado = Normalizar(apm).ToUpperInvariant();
+            if (ApmInteriorManana.Contains(apmNormalizado))
+                return new List<string> { "08:00 a 13:00" };
+            if (ApmInteriorTarde.Contains(apmNormalizado))
+                return new List<string> { "14:00 a 18:00" };
+
+            return new List<string>
+            {
+                "08:00 a 12:00",
+                "12:00 a 16:00",
+                "16:00 a 18:00"
+            };
         }
 
         public void Guardar(
@@ -114,6 +181,9 @@ namespace SeguimientoCiclos.Negocio
             string franjaHoraria,
             string estado,
             string frecuencia,
+            string apm,
+            DateTime? fechaGuia,
+            int? slaHoras,
             ISet<DateTime> feriados)
         {
             if (pedidoId <= 0)
@@ -129,11 +199,20 @@ namespace SeguimientoCiclos.Negocio
                 if (!fechaTurno.HasValue || string.IsNullOrWhiteSpace(franjaHoraria))
                     throw new InvalidOperationException(
                         "Para marcar como Turnado debe seleccionar fecha y franja horaria.");
+                DateTime? fechaDisponible = CalcularFechaDisponible(
+                    fechaGuia, slaHoras, feriados);
+                if (!fechaDisponible.HasValue)
+                    throw new InvalidOperationException(
+                        "El pedido tiene guía, pero falta su fecha de creación para calcular el turno.");
+                if (fechaTurno.Value.Date < fechaDisponible.Value.Date)
+                    throw new InvalidOperationException(
+                        "El turno solo puede asignarse desde " +
+                        fechaDisponible.Value.ToString("dd/MM/yyyy") + ".");
                 if (feriados.Contains(fechaTurno.Value.Date) ||
                     !EsDiaPermitido(frecuencia, fechaTurno.Value.DayOfWeek))
                     throw new InvalidOperationException(
                         "La fecha seleccionada no coincide con la frecuencia del APM.");
-                if (!ObtenerFranjas(frecuencia).Contains(franjaHoraria))
+                if (!ObtenerFranjas(frecuencia, apm).Contains(franjaHoraria))
                     throw new InvalidOperationException(
                         "La franja seleccionada no está permitida para este APM.");
             }
@@ -141,10 +220,42 @@ namespace SeguimientoCiclos.Negocio
             turnoDatos.Guardar(pedidoId, fechaTurno, franjaHoraria, estado);
         }
 
+        public void GuardarDesdePedido(
+            int pedidoId,
+            DateTime? fechaTurno,
+            string franjaHoraria,
+            string estado,
+            ISet<DateTime> feriados)
+        {
+            DataTable datos = turnoDatos.ObtenerDatosParaGuardar(pedidoId);
+            if (datos.Rows.Count == 0)
+                throw new InvalidOperationException(
+                    "No se encontró un pedido Beta válido para guardar el turno.");
+
+            DataRow pedido = datos.Rows[0];
+            Guardar(
+                pedidoId,
+                fechaTurno,
+                franjaHoraria,
+                estado,
+                Convert.ToString(pedido["FrecuenciaEntrega"]),
+                Convert.ToString(pedido["Apm"]),
+                pedido["FechaOl"] == DBNull.Value
+                    ? (DateTime?)null
+                    : Convert.ToDateTime(pedido["FechaOl"]),
+                pedido["TiempoEntregaHoras"] == DBNull.Value
+                    ? (int?)null
+                    : Convert.ToInt32(pedido["TiempoEntregaHoras"]),
+                feriados);
+        }
+
         private static bool EsDiaPermitido(string frecuencia, DayOfWeek dia)
         {
             string valor = Normalizar(frecuencia);
-            if (dia == DayOfWeek.Sunday) return false;
+            // Los turnos se manejan de lunes a viernes: no se ofrecen ni se
+            // aceptan sábados, aunque la frecuencia importada los mencione.
+            if (dia == DayOfWeek.Saturday || dia == DayOfWeek.Sunday)
+                return false;
             if (valor.Contains("sujeto a demanda")) return true;
             if (valor.Contains("lunes a sabado"))
                 return dia >= DayOfWeek.Monday && dia <= DayOfWeek.Saturday;

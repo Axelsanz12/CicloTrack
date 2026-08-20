@@ -24,6 +24,7 @@ namespace SeguimientoCiclos
             if (!IsPostBack)
             {
                 CargarProgramas();
+                RestringirProgramasParaCustomer();
                 RestaurarProgramaSeleccionado();
                 CargarCiclos();
                 RestringirTipoArchivoParaInvitado();
@@ -84,6 +85,12 @@ namespace SeguimientoCiclos
                 int programaId = Convert.ToInt32(ddlPrograma.SelectedValue);
                 int cicloId = Convert.ToInt32(ddlCiclo.SelectedValue);
                 string programa = ddlPrograma.SelectedItem.Text;
+                if (EsCustomer() && !string.Equals(
+                    programa, "Beta", StringComparison.OrdinalIgnoreCase))
+                {
+                    MostrarMensaje("El usuario customer solo puede importar recetas de Beta.", false);
+                    return;
+                }
                 fuArchivo.FileContent.Position = 0;
 
                 if (ddlTipo.SelectedValue == "Planificacion")
@@ -170,9 +177,25 @@ namespace SeguimientoCiclos
             ddlTipo.Items.Add(new ListItem("Pedidos / Recetas / Guias", "Pedidos"));
         }
 
+        private void RestringirProgramasParaCustomer()
+        {
+            if (!EsCustomer()) return;
+
+            ListItem beta = ddlPrograma.Items.FindByText("Beta");
+            ddlPrograma.Items.Clear();
+            if (beta != null)
+                ddlPrograma.Items.Add(beta);
+            ddlPrograma.Enabled = false;
+        }
+
         private bool EsAdministrador()
         {
             return Context.User != null && Context.User.IsInRole("Administrador");
+        }
+
+        private bool EsCustomer()
+        {
+            return Context.User != null && Context.User.IsInRole("Customer");
         }
 
         private string ObtenerUsuario()

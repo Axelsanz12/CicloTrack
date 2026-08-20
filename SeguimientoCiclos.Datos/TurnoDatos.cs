@@ -29,8 +29,10 @@ namespace SeguimientoCiclos.Datos
                     CA.Provincia,
                     CA.Localidad,
                     CA.FrecuenciaEntrega,
+                    CA.TiempoEntregaHoras,
                     P.FechaPlanificada,
                     P.NumeroEntrega,
+                    P.FechaOl AS FechaGuia,
                     P.NumeroPedidoMulti,
                     P.Remito,
                     P.EstadoGuia,
@@ -186,7 +188,27 @@ namespace SeguimientoCiclos.Datos
         public DataTable ListarFeriados()
         {
             return accesoDatos.EjecutarConsulta(
-                "SELECT Fecha FROM dbo.Feriados ORDER BY Fecha;");
+                @"SELECT Fecha
+                  FROM dbo.Feriados
+                  WHERE UPPER(ISNULL(Descripcion, N'')) NOT LIKE N'%NO LABORABLE%'
+                  ORDER BY Fecha;");
+        }
+
+        public DataTable ObtenerDatosParaGuardar(int pedidoId)
+        {
+            const string consulta = @"
+                SELECT CA.FrecuenciaEntrega, CA.TiempoEntregaHoras, P.FechaOl,
+                       CA.Fantasia AS Apm
+                FROM dbo.Pedidos P
+                INNER JOIN dbo.CicloApm CA ON CA.Id = P.CicloApmId
+                INNER JOIN dbo.Ciclos C ON C.Id = P.CicloId
+                INNER JOIN dbo.Programas PR ON PR.Id = C.ProgramaId
+                WHERE P.Id = @PedidoId
+                  AND PR.Nombre = N'Beta';";
+
+            return accesoDatos.EjecutarConsulta(
+                consulta,
+                new SqlParameter("@PedidoId", SqlDbType.Int) { Value = pedidoId });
         }
 
         public void Guardar(
@@ -284,79 +306,5 @@ namespace SeguimientoCiclos.Datos
                    Convert.ToBoolean(resultado.Rows[0]["Entregado"]);
         }
 
-        public ResultadoImportacionTurnos ActualizarDesdeImportacion(
-            int cicloId, IList<TurnoImportado> turnos)
-        {
-            var resultado = new ResultadoImportacionTurnos();
-            using (SqlConnection conexion = accesoDatos.CrearConexion())
-            {
-                conexion.Open();
-                using (SqlTransaction transaccion = conexion.BeginTransaction())
-                {
-                    try
-                    {
-                        foreach (TurnoImportado turno in turnos)
-                        {
-                            int pedidoId;
-                            int cicloApmId;
-                            using (SqlCommand buscar = new SqlCommand(@"
-                                SELECT Id, CicloApmId FROM dbo.Pedidos
-                                WHERE CicloId=@CicloId AND NumeroPedidoMulti=@NumeroPedido;",
-                                conexion, transaccion))
-                            {
-                                buscar.Parameters.AddWithValue("@CicloId", cicloId);
-                                buscar.Parameters.AddWithValue("@NumeroPedido", turno.NumeroPedido);
-                                using (SqlDataReader lector = buscar.ExecuteReader())
-                                {
-                                    if (!lector.Read())
-                                    {
-                                        resultado.PedidosNoEncontrados++;
-                                        continue;
-                                    }
-                                    pedidoId = lector.GetInt32(0);
-                                    cicloApmId = lector.GetInt32(1);
-                                }
-                            }
-
-                            if (!string.IsNullOrWhiteSpace(turno.Analista))
-                            {
-                                using (SqlCommand analista = new SqlCommand(
-                                    "UPDATE dbo.CicloApm SET Analista=@Analista WHERE Id=@Id;",
-                                    conexion, transaccion))
-                                {
-                                    analista.Parameters.Add("@Analista", SqlDbType.NVarChar, 150).Value = turno.Analista.Trim();
-                                    analista.Parameters.AddWithValue("@Id", cicloApmId);
-                                    analista.ExecuteNonQuery();
-                                }
-                            }
-
-                            using (SqlCommand guardar = new SqlCommand(@"
-                                MERGE dbo.Turnos AS Destino
-                                USING (SELECT @PedidoId AS PedidoId) AS Origen ON Destino.PedidoId=Origen.PedidoId
-                                WHEN MATCHED THEN UPDATE SET FechaTurno=@FechaTurno, FranjaHoraria=@Horario,
-                                    Estado=@Estado, FechaActualizacion=SYSDATETIME()
-                                WHEN NOT MATCHED THEN INSERT (PedidoId, FechaTurno, FranjaHoraria, Estado)
-                                    VALUES (@PedidoId, @FechaTurno, @Horario, @Estado);",
-                                conexion, transaccion))
-                            {
-                                guardar.Parameters.AddWithValue("@PedidoId", pedidoId);
-                                guardar.Parameters.Add("@FechaTurno", SqlDbType.Date).Value = turno.FechaTurno.HasValue ? (object)turno.FechaTurno.Value : DBNull.Value;
-                                guardar.Parameters.Add("@Horario", SqlDbType.NVarChar, 30).Value = string.IsNullOrWhiteSpace(turno.Horario) ? (object)DBNull.Value : turno.Horario.Trim();
-                                guardar.Parameters.Add("@Estado", SqlDbType.NVarChar, 30).Value = turno.Estado;
-                                guardar.ExecuteNonQuery();
-                            }
-                            resultado.TurnosActualizados++;
-                        }
-                        transaccion.Commit();
-                        return resultado;
-                    }
-                    catch
-                    {
-                        transaccion.Rollback();
-                        throw;
-                    }
-                }
-            }
-        }
     }
 }

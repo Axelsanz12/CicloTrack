@@ -34,16 +34,11 @@
     <Compile Include="Apm.cs" />
     <Compile Include="Ciclo.cs" />
     <Compile Include="EstadoPedido.cs" />
-    <Compile Include="HistorialEstado.cs" />
-    <Compile Include="ImportacionArchivo.cs" />
     <Compile Include="Pedido.cs" />
     <Compile Include="PedidoDetalle.cs" />
     <Compile Include="Programa.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="ResultadoImportacion.cs" />
-    <Compile Include="ResultadoImportacionTurnos.cs" />
-    <Compile Include="Sla.cs" />
-    <Compile Include="TurnoImportado.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

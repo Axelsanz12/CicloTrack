@@ -29,15 +29,32 @@ namespace SeguimientoCiclos
         {
             string ruta = Request.AppRelativeCurrentExecutionFilePath ?? string.Empty;
             if (!ruta.EndsWith(".aspx", StringComparison.OrdinalIgnoreCase) ||
-                ruta.Equals("~/Login.aspx", StringComparison.OrdinalIgnoreCase) ||
-                (Context.User != null && Context.User.Identity.IsAuthenticated))
+                ruta.Equals("~/Login.aspx", StringComparison.OrdinalIgnoreCase))
             {
+                return;
+            }
+
+            if (Context.User != null && Context.User.Identity.IsAuthenticated)
+            {
+                if (Context.User.IsInRole("Customer") &&
+                    !EsRutaPermitidaParaCustomer(ruta))
+                {
+                    Response.Redirect("~/Turnos.aspx", false);
+                    Context.ApplicationInstance.CompleteRequest();
+                }
                 return;
             }
 
             string destino = Server.UrlEncode(Request.RawUrl);
             Response.Redirect("~/Login.aspx?returnUrl=" + destino, false);
             Context.ApplicationInstance.CompleteRequest();
+        }
+
+        private static bool EsRutaPermitidaParaCustomer(string ruta)
+        {
+            return ruta.Equals("~/Turnos.aspx", StringComparison.OrdinalIgnoreCase) ||
+                   ruta.Equals("~/ImportarPedidos.aspx", StringComparison.OrdinalIgnoreCase) ||
+                   ruta.Equals("~/CerrarSesion.aspx", StringComparison.OrdinalIgnoreCase);
         }
 
         protected void Application_EndRequest(object sender, EventArgs e)

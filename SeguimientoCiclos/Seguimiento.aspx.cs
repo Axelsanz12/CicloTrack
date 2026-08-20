@@ -205,26 +205,15 @@ namespace SeguimientoCiclos
                 txtNumeroPedido.Text,
                 txtNumeroGuia.Text,
                 ddlGuiaGestionada.SelectedValue);
+            tabla = OcultarApmSinPedidoAustral(tabla);
+
+            List<ExportacionExcel.Columna> columnas =
+                CrearColumnasExportacion();
             ExportacionExcel.Exportar(
                 this,
                 tabla,
                 "Seguimiento_" + DateTime.Now.ToString("yyyyMMdd_HHmm"),
-                new ExportacionExcel.Columna("OrdenPlanificacion", "Orden"),
-                new ExportacionExcel.Columna("DiaPlanificado", "Día planificado"),
-                new ExportacionExcel.Columna("FechaPlanificada", "Fecha"),
-                new ExportacionExcel.Columna("ClienteCodigo", "Cliente"),
-                new ExportacionExcel.Columna("Fantasia", "APM"),
-                new ExportacionExcel.Columna("TiempoEntregaHoras", "SLA (h)"),
-                new ExportacionExcel.Columna("CantidadLineas", "Líneas"),
-                new ExportacionExcel.Columna("CantidadTotal", "Cantidad"),
-                new ExportacionExcel.Columna("Provincia", "Provincia"),
-                new ExportacionExcel.Columna("Localidad", "Localidad"),
-                new ExportacionExcel.Columna("Analista", "Analista"),
-                new ExportacionExcel.Columna("NumeroPedidoMulti", "NroPed"),
-                new ExportacionExcel.Columna("Pedido", "Pedido"),
-                new ExportacionExcel.Columna("Remito", "Nro. de remito"),
-                new ExportacionExcel.Columna("NumeroEntrega", "Nro. entrega"),
-                new ExportacionExcel.Columna("Estado", "Estado"));
+                columnas.ToArray());
         }
 
         private void CargarProgramas()
@@ -384,6 +373,7 @@ namespace SeguimientoCiclos
 
         private void CargarGrilla()
         {
+            ConfigurarColumnasPorPrograma();
             int cicloId;
             if (!int.TryParse(ddlCiclo.SelectedValue, out cicloId))
             {
@@ -407,6 +397,7 @@ namespace SeguimientoCiclos
                     txtNumeroPedido.Text,
                     txtNumeroGuia.Text,
                     ddlGuiaGestionada.SelectedValue);
+                seguimiento = OcultarApmSinPedidoAustral(seguimiento);
 
                 gvSeguimiento.DataSource = seguimiento;
                 gvSeguimiento.DataBind();
@@ -416,6 +407,62 @@ namespace SeguimientoCiclos
             {
                 MostrarError("No se pudo consultar el seguimiento.");
             }
+        }
+
+        private void ConfigurarColumnasPorPrograma()
+        {
+            // La planificación de Austral no usa analistas por ahora.
+            gvSeguimiento.Columns[10].Visible = !EsProgramaAustral();
+        }
+
+        private bool EsProgramaAustral()
+        {
+            return ddlPrograma.SelectedItem != null &&
+                string.Equals(
+                    ddlPrograma.SelectedItem.Text,
+                    "Austral",
+                    StringComparison.OrdinalIgnoreCase);
+        }
+
+        private DataTable OcultarApmSinPedidoAustral(DataTable tabla)
+        {
+            if (!EsProgramaAustral() || tabla == null) return tabla;
+
+            DataTable soloConPedidos = tabla.Clone();
+            foreach (DataRow fila in tabla.Rows)
+            {
+                if (!string.IsNullOrWhiteSpace(
+                    Convert.ToString(fila["NumeroPedidoMulti"])))
+                    soloConPedidos.ImportRow(fila);
+            }
+            return soloConPedidos;
+        }
+
+        private List<ExportacionExcel.Columna> CrearColumnasExportacion()
+        {
+            List<ExportacionExcel.Columna> columnas =
+                new List<ExportacionExcel.Columna>
+                {
+                    new ExportacionExcel.Columna("OrdenPlanificacion", "Orden"),
+                    new ExportacionExcel.Columna("DiaPlanificado", "Día planificado"),
+                    new ExportacionExcel.Columna("FechaPlanificada", "Fecha"),
+                    new ExportacionExcel.Columna("ClienteCodigo", "Cliente"),
+                    new ExportacionExcel.Columna("Fantasia", "APM"),
+                    new ExportacionExcel.Columna("TiempoEntregaHoras", "SLA (h)"),
+                    new ExportacionExcel.Columna("CantidadLineas", "Líneas"),
+                    new ExportacionExcel.Columna("CantidadTotal", "Cantidad"),
+                    new ExportacionExcel.Columna("Provincia", "Provincia"),
+                    new ExportacionExcel.Columna("Localidad", "Localidad"),
+                    new ExportacionExcel.Columna("NumeroPedidoMulti", "NroPed"),
+                    new ExportacionExcel.Columna("Pedido", "Pedido"),
+                    new ExportacionExcel.Columna("Remito", "Nro. de remito"),
+                    new ExportacionExcel.Columna("NumeroEntrega", "Nro. entrega"),
+                    new ExportacionExcel.Columna("Estado", "Estado")
+                };
+            if (!EsProgramaAustral())
+                columnas.Insert(10,
+                    new ExportacionExcel.Columna("Analista", "Analista"));
+            return columnas;
         }
 
         private void CargarAvisos()

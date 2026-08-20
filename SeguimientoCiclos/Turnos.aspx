@@ -1,4 +1,5 @@
 <%@ Page Title="Turnos" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true"
+    MaintainScrollPositionOnPostBack="true"
     CodeBehind="Turnos.aspx.cs" Inherits="SeguimientoCiclos.Turnos" %>
 
 <asp:Content ID="Contenido" ContentPlaceHolderID="MainContent" runat="server">
@@ -8,7 +9,7 @@
     </p>
 
     <input type="hidden" name="filtroDinamico" value="" />
-    <input type="hidden" name="turnoAutomatico" value="" />
+    <input type="hidden" id="urlGuardarTurno" data-url="<%: ResolveUrl("~/Turnos.aspx/GuardarTurnoAjax") %>" />
     <asp:Panel ID="pnlMensaje" runat="server" Visible="false" role="alert">
         <asp:Label ID="lblMensaje" runat="server" />
     </asp:Panel>
@@ -93,7 +94,6 @@
         <asp:GridView ID="gvTurnos" runat="server"
             AutoGenerateColumns="false"
             CssClass="table table-striped table-hover align-middle mb-0 grid-turnos"
-            DataKeyNames="PedidoId"
             AllowPaging="true"
             PageSize="20"
             OnPageIndexChanging="gvTurnos_PageIndexChanging"
@@ -103,22 +103,24 @@
                 <asp:TemplateField HeaderText="Estado de turno">
                     <ItemTemplate>
                         <asp:DropDownList ID="ddlEstadoTurno" runat="server" CssClass="form-select form-select-sm"
-                            data-turno-automatico="true">
+                            data-turno-automatico="true" data-turno-campo="estado">
                             <asp:ListItem Text="Pendiente" Value="Pendiente" />
                             <asp:ListItem Text="Espera de confirmación" Value="Espera de confirmación" />
                             <asp:ListItem Text="Turnado" Value="Turnado" />
                             <asp:ListItem Text="Entregado" Value="Entregado" />
                         </asp:DropDownList>
-                        <asp:HiddenField ID="hfFrecuencia" runat="server" />
                     </ItemTemplate>
+                </asp:TemplateField>
+                <asp:TemplateField HeaderText="Disponible desde">
+                    <ItemTemplate><asp:Label ID="lblDisponibleDesde" runat="server" /></ItemTemplate>
                 </asp:TemplateField>
                 <asp:TemplateField HeaderText="Turno">
                     <ItemTemplate><asp:DropDownList ID="ddlFechaTurno" runat="server" CssClass="form-select form-select-sm"
-                        data-turno-automatico="true" /></ItemTemplate>
+                        data-turno-automatico="true" data-turno-campo="fecha" /></ItemTemplate>
                 </asp:TemplateField>
                 <asp:TemplateField HeaderText="Horario">
                     <ItemTemplate><asp:DropDownList ID="ddlFranja" runat="server" CssClass="form-select form-select-sm"
-                        data-turno-automatico="true" /></ItemTemplate>
+                        data-turno-automatico="true" data-turno-campo="franja" /></ItemTemplate>
                 </asp:TemplateField>
                 <asp:BoundField DataField="Analista" HeaderText="Analista" />
                 <asp:BoundField DataField="ClienteCodigo" HeaderText="Cliente" />
@@ -137,5 +139,5 @@
 </asp:Content>
 
 <asp:Content ID="ScriptsPagina" ContentPlaceHolderID="ScriptsContent" runat="server">
-    <script src="<%: ResolveUrl("~/Scripts/filtros-dinamicos.js") %>"></script>
+    <script src="<%: ResolveUrl("~/Scripts/filtros-dinamicos.js?v=20260819b") %>"></script>
 </asp:Content>
