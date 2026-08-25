@@ -29,7 +29,7 @@ namespace SeguimientoCiclos
         {
             string ruta = Request.AppRelativeCurrentExecutionFilePath ?? string.Empty;
             if (!ruta.EndsWith(".aspx", StringComparison.OrdinalIgnoreCase) ||
-                ruta.Equals("~/Login.aspx", StringComparison.OrdinalIgnoreCase))
+                EsRutaPublica(ruta))
             {
                 return;
             }
@@ -52,19 +52,17 @@ namespace SeguimientoCiclos
 
         private static bool EsRutaPermitidaParaCustomer(string ruta)
         {
-            return ruta.Equals("~/Turnos.aspx", StringComparison.OrdinalIgnoreCase) ||
+            return ruta.Equals("~/Seguimiento.aspx", StringComparison.OrdinalIgnoreCase) ||
+                   ruta.Equals("~/Turnos.aspx", StringComparison.OrdinalIgnoreCase) ||
                    ruta.Equals("~/ImportarPedidos.aspx", StringComparison.OrdinalIgnoreCase) ||
                    ruta.Equals("~/CerrarSesion.aspx", StringComparison.OrdinalIgnoreCase);
         }
 
-        protected void Application_EndRequest(object sender, EventArgs e)
+        private static bool EsRutaPublica(string ruta)
         {
-            Response.Headers.Set("X-Content-Type-Options", "nosniff");
-            Response.Headers.Set("X-Frame-Options", "DENY");
-            Response.Headers.Set("Referrer-Policy", "strict-origin-when-cross-origin");
-            Response.Headers.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-            Response.Headers.Set("Content-Security-Policy",
-                "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+            return ruta.Equals("~/Login.aspx", StringComparison.OrdinalIgnoreCase) ||
+                   ruta.Equals("~/SincronizarPlanificacion.aspx", StringComparison.OrdinalIgnoreCase);
         }
+
     }
 }

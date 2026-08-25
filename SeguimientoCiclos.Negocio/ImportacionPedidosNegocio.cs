@@ -37,6 +37,8 @@ namespace SeguimientoCiclos.Negocio
             int filas;
             IList<Pedido> pedidos = Leer(archivo, out filas);
             if (pedidos.Count == 0) throw new InvalidOperationException("El archivo no contiene pedidos.");
+            VincularPedidosConPadron(cicloId, pedidos);
+            ValidarApmsConfigurados(cicloId, pedidos);
             return pedidoDatos.GuardarImportacion(
                 cicloId,
                 nombreArchivo,
@@ -67,6 +69,24 @@ namespace SeguimientoCiclos.Negocio
             archivo.Position = 0;
             int filas;
             IList<Pedido> pedidos = LeerAustral(archivo, out filas);
+            VincularPedidosConPadron(cicloId, pedidos);
+            ValidarApmsConfigurados(cicloId, pedidos);
+            ResultadoImportacion resultado = pedidoDatos.GuardarImportacion(
+                cicloId,
+                nombreArchivo,
+                hash,
+                pedidos,
+                filas,
+                reemplazarPedidosAnteriores: true,
+                usuario: usuario);
+            resultado.PedidosFueraPlanificacion = 0;
+            return resultado;
+        }
+
+        private void VincularPedidosConPadron(
+            int cicloId,
+            IEnumerable<Pedido> pedidos)
+        {
             IDictionary<string, string> padron =
                 pedidoDatos.ListarClientesYFantasiasDelCiclo(cicloId);
             ISet<string> clientesPlanificados = new HashSet<string>(
@@ -76,8 +96,13 @@ namespace SeguimientoCiclos.Negocio
 
             foreach (Pedido pedido in pedidos)
             {
-                if (clientesPlanificados.Contains(
-                    (pedido.ClienteCodigo ?? string.Empty).Trim()))
+                string codigo = (pedido.ClienteCodigo ?? string.Empty).Trim();
+                string fantasiaDelCodigo;
+                if (clientesPlanificados.Contains(codigo) &&
+                    padron.TryGetValue(codigo, out fantasiaDelCodigo) &&
+                    (string.IsNullOrWhiteSpace(pedido.Fantasia) ||
+                     ClaveFantasiaAustral(pedido.Fantasia) ==
+                     ClaveFantasiaAustral(fantasiaDelCodigo)))
                     continue;
 
                 string clientePlanificado;
@@ -85,29 +110,56 @@ namespace SeguimientoCiclos.Negocio
                     ClaveFantasiaAustral(pedido.Fantasia),
                     out clientePlanificado))
                 {
-                    // La descarga de Austral puede renovar el código del
-                    // cliente. Se conserva el código del ciclo para enlazar
-                    // el pedido al APM correcto.
+                    // Algunas bajadas pueden traer un código distinto al de
+                    // la planificación. Si el nombre identifica un APM de
+                    // forma única, se conserva el código del ciclo.
                     pedido.ClienteCodigo = clientePlanificado;
                 }
             }
-            int pedidosFueraPlanificacion = pedidos.Count;
-            pedidos = pedidos.Where(x => clientesPlanificados.Contains(
-                (x.ClienteCodigo ?? string.Empty).Trim())).ToList();
-            pedidosFueraPlanificacion -= pedidos.Count;
-            if (pedidos.Count == 0)
+        }
+
+        private void ValidarApmsConfigurados(int cicloId, IEnumerable<Pedido> pedidos)
+        {
+            IDictionary<string, string> padron =
+                pedidoDatos.ListarClientesYFantasiasDelCiclo(cicloId);
+            string[] faltantes = pedidos
+                .Where(x => !CoincideConPadron(x, padron))
+                .Select(DescripcionApm)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(8)
+                .ToArray();
+            if (faltantes.Length > 0)
                 throw new InvalidOperationException(
-                    "La bajada Austral no contiene pedidos de la planificacion del ciclo seleccionado.");
-            ResultadoImportacion resultado = pedidoDatos.GuardarImportacion(
-                cicloId,
-                nombreArchivo,
-                hash,
-                pedidos,
-                filas,
-                reemplazarPedidosAnteriores: true,
-                usuario: usuario);
-            resultado.PedidosFueraPlanificacion = pedidosFueraPlanificacion;
-            return resultado;
+                    "La receta contiene APM que no pertenecen a la planificación del ciclo: " +
+                    string.Join(", ", faltantes) +
+                    ". Agréguelos primero en Planificación y luego vuelva a cargar el archivo.");
+        }
+
+        private static bool CoincideConPadron(
+            Pedido pedido,
+            IDictionary<string, string> padron)
+        {
+            string codigo = (pedido.ClienteCodigo ?? string.Empty).Trim();
+            string fantasiaPlanificada;
+            if (!padron.TryGetValue(codigo, out fantasiaPlanificada))
+                return false;
+
+            // El código identifica al APM. Si la receta además informa una
+            // fantasía, debe corresponder a la que fue cargada en ese ciclo;
+            // así no se incorpora un APM nuevo por error bajo un código usado.
+            if (string.IsNullOrWhiteSpace(pedido.Fantasia) ||
+                string.IsNullOrWhiteSpace(fantasiaPlanificada))
+                return true;
+
+            return ClaveFantasiaAustral(pedido.Fantasia) ==
+                   ClaveFantasiaAustral(fantasiaPlanificada);
+        }
+
+        private static string DescripcionApm(Pedido pedido)
+        {
+            string fantasia = (pedido.Fantasia ?? string.Empty).Trim();
+            string codigo = (pedido.ClienteCodigo ?? string.Empty).Trim();
+            return fantasia.Length == 0 ? codigo : fantasia + " (" + codigo + ")";
         }
 
         private static IDictionary<string, string> CrearIndiceClientesPorFantasia(
@@ -196,14 +248,16 @@ namespace SeguimientoCiclos.Negocio
         public void Replanificar(
             int cicloId,
             string usuario,
-            int diasPlanificacion)
+            int diasPlanificacion,
+            bool conservarCambiosManuales)
         {
             if (cicloId <= 0)
             {
                 throw new ArgumentException("Debe seleccionar un ciclo.");
             }
 
-            pedidoDatos.Replanificar(cicloId, usuario, diasPlanificacion);
+            pedidoDatos.Replanificar(cicloId, usuario, diasPlanificacion,
+                conservarCambiosManuales);
         }
 
         private static IList<Pedido> Leer(Stream archivo, out int filasProcesadas)
@@ -237,19 +291,22 @@ namespace SeguimientoCiclos.Negocio
                     if (filasProcesadas > 10000)
                         throw new InvalidOperationException("El archivo supera el máximo de 10.000 filas.");
 
+                    string cliente = Texto(fila, 3, formato);
+                    if (string.IsNullOrWhiteSpace(cliente))
+                        throw new InvalidOperationException(
+                            "La fila " + (i + 1) + " no tiene Cliente.");
+
                     Pedido pedido;
-                    if (!agrupados.TryGetValue(numero, out pedido))
+                    string clavePedido = ClavePedidoCliente(numero, cliente);
+                    if (!agrupados.TryGetValue(clavePedido, out pedido))
                     {
                         pedido = new Pedido { NumeroPedidoMulti = numero };
-                        agrupados.Add(numero, pedido);
+                        agrupados.Add(clavePedido, pedido);
                     }
 
                     pedido.NumeroInterno = Elegir(pedido.NumeroInterno, Texto(fila, 1, formato));
                     pedido.Fecha = Fecha(fila, 2, formato, i, "Fecha") ?? pedido.Fecha;
-                    pedido.ClienteCodigo = Elegir(pedido.ClienteCodigo, Texto(fila, 3, formato));
-                    if (string.IsNullOrWhiteSpace(pedido.ClienteCodigo))
-                        throw new InvalidOperationException(
-                            "La fila " + (i + 1) + " no tiene Cliente.");
+                    pedido.ClienteCodigo = Elegir(pedido.ClienteCodigo, cliente);
                     pedido.Fantasia = Elegir(pedido.Fantasia, Texto(fila, 4, formato));
                     pedido.Direccion = Elegir(pedido.Direccion, Texto(fila, 5, formato));
                     pedido.Localidad = Elegir(pedido.Localidad, Texto(fila, 6, formato));
@@ -330,11 +387,17 @@ namespace SeguimientoCiclos.Negocio
                         throw new InvalidOperationException(
                             "El archivo supera el maximo de 10.000 filas.");
 
+                    string cliente = Valor(valores, columnas["CLIENTE"]);
+                    if (string.IsNullOrWhiteSpace(cliente))
+                        throw new InvalidOperationException(
+                            "La fila " + filaExcel + " no tiene CLIENTE.");
+
                     Pedido pedido;
-                    if (!agrupados.TryGetValue(numero, out pedido))
+                    string clavePedido = ClavePedidoCliente(numero, cliente);
+                    if (!agrupados.TryGetValue(clavePedido, out pedido))
                     {
                         pedido = new Pedido { NumeroPedidoMulti = numero };
-                        agrupados.Add(numero, pedido);
+                        agrupados.Add(clavePedido, pedido);
                     }
 
                     pedido.NumeroInterno = Elegir(
@@ -342,11 +405,7 @@ namespace SeguimientoCiclos.Negocio
                     pedido.Fecha =
                         FechaAustral(Valor(valores, Indice(columnas, "FECHA")), filaExcel, "FECHA") ??
                         pedido.Fecha;
-                    pedido.ClienteCodigo =
-                        Elegir(pedido.ClienteCodigo, Valor(valores, columnas["CLIENTE"]));
-                    if (string.IsNullOrWhiteSpace(pedido.ClienteCodigo))
-                        throw new InvalidOperationException(
-                            "La fila " + filaExcel + " no tiene CLIENTE.");
+                    pedido.ClienteCodigo = Elegir(pedido.ClienteCodigo, cliente);
                     pedido.Fantasia = Elegir(
                         pedido.Fantasia, Valor(valores, Indice(columnas, "FANTASIA")));
                     pedido.PedidoNumero =
@@ -447,19 +506,22 @@ namespace SeguimientoCiclos.Negocio
                     throw new InvalidOperationException(
                         "El archivo supera el maximo de 10.000 filas.");
 
+                string cliente = Valor(valores, 3);
+                if (string.IsNullOrWhiteSpace(cliente))
+                    throw new InvalidOperationException(
+                        "La fila " + (i + 1) + " no tiene Cliente.");
+
                 Pedido pedido;
-                if (!agrupados.TryGetValue(numero, out pedido))
+                string clavePedido = ClavePedidoCliente(numero, cliente);
+                if (!agrupados.TryGetValue(clavePedido, out pedido))
                 {
                     pedido = new Pedido { NumeroPedidoMulti = numero };
-                    agrupados.Add(numero, pedido);
+                    agrupados.Add(clavePedido, pedido);
                 }
 
                 pedido.NumeroInterno = Elegir(pedido.NumeroInterno, Valor(valores, 1));
                 pedido.Fecha = FechaAustral(Valor(valores, 2), i + 1, "Fecha") ?? pedido.Fecha;
-                pedido.ClienteCodigo = Elegir(pedido.ClienteCodigo, Valor(valores, 3));
-                if (string.IsNullOrWhiteSpace(pedido.ClienteCodigo))
-                    throw new InvalidOperationException(
-                        "La fila " + (i + 1) + " no tiene Cliente.");
+                pedido.ClienteCodigo = Elegir(pedido.ClienteCodigo, cliente);
                 pedido.Fantasia = Elegir(pedido.Fantasia, Valor(valores, 4));
                 pedido.Direccion = Elegir(pedido.Direccion, Valor(valores, 5));
                 pedido.Localidad = Elegir(pedido.Localidad, Valor(valores, 6));
@@ -631,6 +693,12 @@ namespace SeguimientoCiclos.Negocio
 
             numero = numero.TrimStart('0');
             return numero.Length == 0 ? "0" : numero;
+        }
+
+        private static string ClavePedidoCliente(string numeroPedido, string cliente)
+        {
+            return NormalizarNumeroPedido(numeroPedido) + "|" +
+                   (cliente ?? string.Empty).Trim().ToUpperInvariant();
         }
 
         private static DateTime? FechaAustral(

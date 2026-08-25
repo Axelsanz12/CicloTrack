@@ -36,8 +36,8 @@ namespace SeguimientoCiclos
                 lblError.Text = "Demasiados intentos. Espere 15 minutos y vuelva a intentar.";
                 return;
             }
-            string hash = CalcularHash(txtContrasena.Text ?? string.Empty);
-            string rol = ObtenerRol(usuario, hash);
+            string contrasena = txtContrasena.Text ?? string.Empty;
+            string rol = ObtenerRol(usuario, contrasena);
             if (rol == null)
             {
                 RegistrarFallo(claveIntento);
@@ -66,21 +66,71 @@ namespace SeguimientoCiclos
             Context.ApplicationInstance.CompleteRequest();
         }
 
-        private static string ObtenerRol(string usuario, string hash)
+        private static string ObtenerRol(string usuario, string contrasena)
         {
             if (Coincide(usuario, "Seguridad.Admin.Usuario") &&
-                Coincide(hash, "Seguridad.Admin.PasswordHash"))
+                CoincideContrasena(contrasena, "Seguridad.Admin.PasswordHash"))
                 return "Administrador";
 
             if (Coincide(usuario, "Seguridad.Invitado.Usuario") &&
-                Coincide(hash, "Seguridad.Invitado.PasswordHash"))
+                CoincideContrasena(contrasena, "Seguridad.Invitado.PasswordHash"))
                 return "Invitado";
 
             if (Coincide(usuario, "Seguridad.Customer.Usuario") &&
-                Coincide(hash, "Seguridad.Customer.PasswordHash"))
+                CoincideContrasena(contrasena, "Seguridad.Customer.PasswordHash"))
                 return "Customer";
 
+            if (Coincide(usuario, "Seguridad.Seguridad.Usuario") &&
+                CoincideContrasena(contrasena, "Seguridad.Seguridad.PasswordHash"))
+                return "Administrador";
+
             return null;
+        }
+
+        private static bool CoincideContrasena(string contrasena, string clave)
+        {
+            string almacenado = ConfigurationManager.AppSettings[clave] ?? string.Empty;
+            const string prefijo = "PBKDF2-SHA256$";
+            if (!almacenado.StartsWith(prefijo, StringComparison.Ordinal))
+                return Coincide(CalcularHash(contrasena ?? string.Empty), clave);
+
+            try
+            {
+                string[] partes = almacenado.Split('$');
+                if (partes.Length != 4) return false;
+
+                int iteraciones;
+                if (!int.TryParse(partes[1], out iteraciones) || iteraciones < 100000)
+                    return false;
+
+                byte[] sal = Convert.FromBase64String(partes[2]);
+                byte[] hashEsperado = Convert.FromBase64String(partes[3]);
+                using (Rfc2898DeriveBytes derivador = new Rfc2898DeriveBytes(
+                    contrasena ?? string.Empty,
+                    sal,
+                    iteraciones,
+                    HashAlgorithmName.SHA256))
+                {
+                    byte[] hashCalculado = derivador.GetBytes(hashEsperado.Length);
+                    return CoincidenBytes(hashCalculado, hashEsperado);
+                }
+            }
+            catch (FormatException)
+            {
+                return false;
+            }
+        }
+
+        private static bool CoincidenBytes(byte[] izquierda, byte[] derecha)
+        {
+            if (izquierda == null || derecha == null ||
+                izquierda.Length != derecha.Length)
+                return false;
+
+            int diferencia = 0;
+            for (int i = 0; i < izquierda.Length; i++)
+                diferencia |= izquierda[i] ^ derecha[i];
+            return diferencia == 0;
         }
 
         private static bool Coincide(string valor, string clave)

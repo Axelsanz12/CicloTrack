@@ -8,10 +8,12 @@ namespace SeguimientoCiclos.Negocio
     public class CicloNegocio
     {
         private readonly CicloDatos cicloDatos;
+        private readonly ApmDatos apmDatos;
 
         public CicloNegocio()
         {
             cicloDatos = new CicloDatos();
+            apmDatos = new ApmDatos();
         }
 
         public IList<Ciclo> Listar()
@@ -39,6 +41,12 @@ namespace SeguimientoCiclos.Negocio
             return cicloId <= 0 ? 0 : cicloDatos.ContarPedidos(cicloId);
         }
 
+        public void AsegurarBaseBeta(int cicloId)
+        {
+            if (cicloId > 0)
+                apmDatos.CrearSnapshotBaseBeta(cicloId);
+        }
+
         public IList<Ciclo> ListarSimultaneos(int cicloId)
         {
             return cicloId <= 0
@@ -56,7 +64,7 @@ namespace SeguimientoCiclos.Negocio
             if (!cicloDatos.EsProgramaHabilitado(programaId))
             {
                 throw new InvalidOperationException(
-                    "Solamente se pueden crear ciclos para el programa Beta.");
+                    "Solamente se pueden crear ciclos para los programas Beta o Austral.");
             }
 
             DateTime hoy = DateTime.Today;
@@ -94,7 +102,11 @@ namespace SeguimientoCiclos.Negocio
                 Activo = true
             };
 
-            return cicloDatos.Insertar(ciclo);
+            int cicloId = cicloDatos.Insertar(ciclo);
+            // Para Beta se copia el padrón base vigente al crear el ciclo.
+            // No se borra ni modifica ningún ciclo histórico.
+            apmDatos.CrearSnapshotBaseBeta(cicloId);
+            return cicloId;
         }
 
         public void CambiarEstado(int cicloId, bool activo)
@@ -119,7 +131,7 @@ namespace SeguimientoCiclos.Negocio
                     ciclo.FechaInicio.Date > maximo)
                 {
                     throw new InvalidOperationException(
-                        "Solamente pueden activarse ciclos Beta del período permitido.");
+                        "Solamente pueden activarse ciclos Beta o Austral del período permitido.");
                 }
             }
 

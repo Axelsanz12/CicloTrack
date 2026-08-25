@@ -45,7 +45,9 @@ namespace SeguimientoCiclos.Datos
                 "C.FechaPlanificacion, C.Activo " +
                 "FROM dbo.Ciclos C " +
                 "INNER JOIN dbo.Programas P ON P.Id = C.ProgramaId " +
-                "WHERE C.ProgramaId = @ProgramaId " +
+                // El nombre unifica registros históricos duplicados de Programas
+                // sin mezclar Beta con Austral en los selectores.
+                "WHERE P.Nombre = (SELECT Nombre FROM dbo.Programas WHERE Id = @ProgramaId) " +
                 "ORDER BY C.FechaInicio DESC;";
 
             DataTable tabla = accesoDatos.EjecutarConsulta(

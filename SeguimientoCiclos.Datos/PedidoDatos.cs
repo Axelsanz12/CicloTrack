@@ -157,6 +157,7 @@ namespace SeguimientoCiclos.Datos
                     "Sistema",
                     "Actualización por importación",
                     true,
+                    false,
                     conexion,
                     transaccion);
 
@@ -188,7 +189,8 @@ namespace SeguimientoCiclos.Datos
             }
         }
 
-        public void Replanificar(int cicloId, string usuario, int diasPlanificacion)
+        public void Replanificar(int cicloId, string usuario, int diasPlanificacion,
+            bool conservarCambiosManuales)
         {
             if (diasPlanificacion < 1 || diasPlanificacion > 365)
                 throw new ArgumentException("La cantidad de días debe estar entre 1 y 365.");
@@ -224,8 +226,11 @@ namespace SeguimientoCiclos.Datos
                         GenerarPlanificacion(
                             cicloId,
                             usuario,
-                            "Replanificación en " + diasPlanificacion + " día(s)",
+                            "Replanificación " + (conservarCambiosManuales
+                                ? "con cambios manuales" : "completa") +
+                                " en " + diasPlanificacion + " día(s)",
                             true,
+                            conservarCambiosManuales,
                             conexion,
                             transaccion);
 
@@ -453,7 +458,7 @@ namespace SeguimientoCiclos.Datos
             SqlTransaction transaccion)
         {
             using (SqlCommand comando = new SqlCommand(
-                "CREATE TABLE #PedidosImportados (NumeroPedidoMulti NVARCHAR(30) COLLATE DATABASE_DEFAULT NOT NULL PRIMARY KEY);",
+                "CREATE TABLE #PedidosImportados (NumeroPedidoMulti NVARCHAR(30) COLLATE DATABASE_DEFAULT NOT NULL, ClienteCodigo NVARCHAR(30) COLLATE DATABASE_DEFAULT NOT NULL, PRIMARY KEY (NumeroPedidoMulti, ClienteCodigo));",
                 conexion,
                 transaccion))
             {
@@ -467,15 +472,18 @@ namespace SeguimientoCiclos.Datos
             SqlTransaction transaccion)
         {
             using (SqlCommand comando = new SqlCommand(
-                "INSERT #PedidosImportados (NumeroPedidoMulti) VALUES (@NumeroPedidoMulti);",
+                "INSERT #PedidosImportados (NumeroPedidoMulti, ClienteCodigo) VALUES (@NumeroPedidoMulti, @ClienteCodigo);",
                 conexion,
                 transaccion))
             {
                 SqlParameter numero = comando.Parameters.Add(
                     "@NumeroPedidoMulti", SqlDbType.NVarChar, 30);
+                SqlParameter cliente = comando.Parameters.Add(
+                    "@ClienteCodigo", SqlDbType.NVarChar, 30);
                 foreach (Pedido pedido in pedidos)
                 {
                     numero.Value = pedido.NumeroPedidoMulti;
+                    cliente.Value = pedido.ClienteCodigo;
                     comando.ExecuteNonQuery();
                 }
             }
@@ -496,6 +504,8 @@ namespace SeguimientoCiclos.Datos
                       FROM #PedidosImportados I
                       WHERE I.NumeroPedidoMulti COLLATE DATABASE_DEFAULT =
                             P.NumeroPedidoMulti COLLATE DATABASE_DEFAULT
+                        AND I.ClienteCodigo COLLATE DATABASE_DEFAULT =
+                            P.ClienteCodigo COLLATE DATABASE_DEFAULT
                   );";
             using (SqlCommand comando = new SqlCommand(
                 consulta,
@@ -514,11 +524,13 @@ namespace SeguimientoCiclos.Datos
         {
             IDictionary<string, int> pedidosPorNumero =
                 new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            IDictionary<int, string> numeroNormalizadoPorId =
+                new Dictionary<int, string>();
             IList<KeyValuePair<int, string>> duplicados =
                 new List<KeyValuePair<int, string>>();
 
             using (SqlCommand comando = new SqlCommand(
-                "SELECT Id, NumeroPedidoMulti FROM dbo.Pedidos WHERE CicloId = @CicloId ORDER BY Id;",
+                "SELECT Id, NumeroPedidoMulti, ClienteCodigo FROM dbo.Pedidos WHERE CicloId = @CicloId ORDER BY Id;",
                 conexion,
                 transaccion))
             {
@@ -529,13 +541,16 @@ namespace SeguimientoCiclos.Datos
                     {
                         int id = lector.GetInt32(0);
                         string numero = NormalizarNumeroPedido(lector.GetString(1));
-                        if (pedidosPorNumero.ContainsKey(numero))
+                        string cliente = lector.IsDBNull(2) ? string.Empty : lector.GetString(2);
+                        string clave = numero + "|" + cliente.Trim().ToUpperInvariant();
+                        if (pedidosPorNumero.ContainsKey(clave))
                         {
                             duplicados.Add(new KeyValuePair<int, string>(id, numero));
                         }
                         else
                         {
-                            pedidosPorNumero.Add(numero, id);
+                            pedidosPorNumero.Add(clave, id);
+                            numeroNormalizadoPorId.Add(id, numero);
                         }
                     }
                 }
@@ -553,15 +568,15 @@ namespace SeguimientoCiclos.Datos
                 }
             }
 
-            foreach (KeyValuePair<string, int> pedido in pedidosPorNumero)
+            foreach (KeyValuePair<int, string> pedido in numeroNormalizadoPorId)
             {
                 using (SqlCommand comando = new SqlCommand(
                     "UPDATE dbo.Pedidos SET NumeroPedidoMulti = @Numero WHERE Id = @Id;",
                     conexion,
                     transaccion))
                 {
-                    comando.Parameters.Add("@Numero", SqlDbType.NVarChar, 30).Value = pedido.Key;
-                    comando.Parameters.Add("@Id", SqlDbType.Int).Value = pedido.Value;
+                    comando.Parameters.Add("@Numero", SqlDbType.NVarChar, 30).Value = pedido.Value;
+                    comando.Parameters.Add("@Id", SqlDbType.Int).Value = pedido.Key;
                     comando.ExecuteNonQuery();
                 }
             }
@@ -590,6 +605,7 @@ namespace SeguimientoCiclos.Datos
             string usuario,
             string motivo,
             bool forzar,
+            bool conservarCambiosManuales,
             SqlConnection conexion,
             SqlTransaction transaccion)
         {
@@ -652,7 +668,8 @@ namespace SeguimientoCiclos.Datos
                                  N'CLIENTE-' + ISNULL(CA.ClienteCodigo, N'SIN-CODIGO')) AS Grupo,
                         ROW_NUMBER() OVER
                         (
-                            ORDER BY CA.TiempoEntregaHoras DESC,
+                            ORDER BY ISNULL(CA.PrioridadManual, 0) DESC,
+                                     CA.TiempoEntregaHoras DESC,
                                      ISNULL(P.CantidadLineas, 0) DESC,
                                      ISNULL(C.CantidadTotal, 0) DESC,
                                      P.NumeroPedidoMulti ASC
@@ -727,6 +744,33 @@ namespace SeguimientoCiclos.Datos
                 INNER JOIN Ordenados O ON O.Id = P.Id
                 OPTION (MAXRECURSION 0);
 
+                IF @ConservarCambiosManuales = 1
+                BEGIN
+                    UPDATE P
+                    SET DiaPlanificado = CA.DiaPlanificadoManual
+                    FROM dbo.Pedidos P
+                    INNER JOIN dbo.CicloApm CA ON CA.Id = P.CicloApmId
+                    WHERE P.CicloId = @CicloId
+                      AND CA.DiaPlanificadoManual IS NOT NULL;
+
+                    ;WITH OrdenManual AS
+                    (
+                        SELECT P.Id,
+                               ROW_NUMBER() OVER
+                               (
+                                   ORDER BY P.DiaPlanificado,
+                                            ISNULL(CA.PrioridadManual, 0) DESC,
+                                            P.OrdenPlanificacion
+                               ) AS Orden
+                        FROM dbo.Pedidos P
+                        INNER JOIN dbo.CicloApm CA ON CA.Id = P.CicloApmId
+                        WHERE P.CicloId = @CicloId
+                    )
+                    UPDATE P SET OrdenPlanificacion = O.Orden
+                    FROM dbo.Pedidos P
+                    INNER JOIN OrdenManual O ON O.Id = P.Id;
+                END;
+
                 ;WITH Numeros AS
                 (
                     SELECT 0 AS Numero
@@ -779,6 +823,8 @@ namespace SeguimientoCiclos.Datos
                     .Value = string.IsNullOrWhiteSpace(usuario) ? "Desconocido" : usuario;
                 comando.Parameters.Add("@Motivo", SqlDbType.NVarChar, 50).Value = motivo;
                 comando.Parameters.Add("@Forzar", SqlDbType.Bit).Value = forzar;
+                comando.Parameters.Add("@ConservarCambiosManuales", SqlDbType.Bit)
+                    .Value = conservarCambiosManuales;
                 comando.ExecuteNonQuery();
             }
         }
@@ -815,12 +861,13 @@ namespace SeguimientoCiclos.Datos
 
         private static int GuardarPedido(Pedido p, SqlConnection c, SqlTransaction t)
         {
-            const string buscar = "SELECT Id FROM dbo.Pedidos WHERE CicloId=@CicloId AND NumeroPedidoMulti=@Numero";
+            const string buscar = "SELECT Id FROM dbo.Pedidos WHERE CicloId=@CicloId AND NumeroPedidoMulti=@Numero AND ClienteCodigo=@Cliente";
             int? id = null;
             using (SqlCommand cmd = new SqlCommand(buscar, c, t))
             {
                 cmd.Parameters.Add("@CicloId", SqlDbType.Int).Value = p.CicloId;
                 cmd.Parameters.Add("@Numero", SqlDbType.NVarChar, 30).Value = p.NumeroPedidoMulti;
+                cmd.Parameters.Add("@Cliente", SqlDbType.NVarChar, 30).Value = p.ClienteCodigo;
                 object valor = cmd.ExecuteScalar();
                 if (valor != null) id = Convert.ToInt32(valor);
             }

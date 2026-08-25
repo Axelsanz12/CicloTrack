@@ -17,6 +17,19 @@ namespace SeguimientoCiclos.Negocio
             "Turnado"
         };
 
+        private static readonly IDictionary<string, string> HorariosEspeciales =
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                { "BALMACEDA CUELLO", "14:00" },
+                { "CARPINO MOLL JORGE", "11:00" },
+                { "CUZZOLINO GERMAN", "10:00 a 12:00 y 16:00 a 18:00" },
+                { "FERRANDO TOMAS", "09:30 a 12:30 y 16:30 a 18:00" },
+                { "LORENZO FACUNDO", "10:00 a 12:00" },
+                { "MINIERI GERMAN GUSTAVO", "10:00 a 12:00" },
+                { "RICOBELLI MATIAS", "09:00 a 12:00" },
+                { "VALLEJOS JORGE", "08:30 a 10:00" }
+            };
+
         // Horarios informados en "Horario de interior.xlsx". Se compara por
         // APM normalizado para que las tildes y mayúsculas no afecten el cruce.
         private static readonly ISet<string> ApmInteriorManana =
@@ -162,6 +175,10 @@ namespace SeguimientoCiclos.Negocio
         public IList<string> ObtenerFranjas(string frecuencia, string apm)
         {
             string apmNormalizado = Normalizar(apm).ToUpperInvariant();
+            string horarioEspecial;
+            if (HorariosEspeciales.TryGetValue(apmNormalizado, out horarioEspecial))
+                return new List<string> { horarioEspecial };
+
             if (ApmInteriorManana.Contains(apmNormalizado))
                 return new List<string> { "08:00 a 13:00" };
             if (ApmInteriorTarde.Contains(apmNormalizado))

@@ -3,7 +3,7 @@
 
 <asp:Content ID="ContenidoPrincipal" ContentPlaceHolderID="MainContent" runat="server">
     <h1 class="h2">Importar pedidos</h1>
-    <p class="text-muted">Carga manual de planificación y bajadas de recetas de cada programa.</p>
+    <p class="text-muted">Carga de recetas y guías. La base de planificación Beta se administra desde Planificación.</p>
 
     <asp:Panel ID="pnlMensaje" runat="server" Visible="false" role="alert">
         <asp:Label ID="lblMensaje" runat="server" />
@@ -40,7 +40,6 @@
                         CssClass="form-label" Text="Tipo de archivo" />
                     <asp:DropDownList ID="ddlTipo" runat="server" CssClass="form-select">
                         <asp:ListItem Text="Pedidos / Recetas / Guías" Value="Pedidos" Selected="True" />
-                        <asp:ListItem Text="Planificación (padrón inicial)" Value="Planificacion" />
                     </asp:DropDownList>
                 </div>
                 <div class="col-12">

@@ -1,5 +1,9 @@
 <%@ Page Title="Indicadores" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="Indicadores.aspx.cs" Inherits="SeguimientoCiclos.Indicadores" %>
 
+<asp:Content ID="ContenidoCabecera" ContentPlaceHolderID="HeadContent" runat="server">
+    <link href="<%: ResolveUrl("~/Content/Indicadores.css?v=20260821") %>" rel="stylesheet" />
+</asp:Content>
+
 <asp:Content ID="ContenidoPrincipal" ContentPlaceHolderID="MainContent" runat="server">
     <input type="hidden" name="filtroDinamico" value="" />
     <input type="hidden" name="filtroComparacion" value="" />

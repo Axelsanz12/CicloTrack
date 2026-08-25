@@ -1,0 +1,121 @@
+/*
+  Pegá este código en Extensiones > Apps Script, dentro de la planilla oficial.
+  Antes de ejecutarlo, configurá CLAVE_SINCRONIZACION en Propiedades del script.
+  No subas esa clave a Git ni la escribas en el código.
+*/
+const CONFIGURACION_SINCRONIZACION = {
+  pestana: 'COMPLETAR_NOMBRE_DE_PESTANA',
+  encabezadoCp: 'CP',
+  encabezadoSla: 'SLA',
+  encabezadoSucursal: 'SUCURSAL DESTINO',
+  encabezadoFrecuencia: 'FRECUENCIA',
+  encabezadoLocalidad: 'LOCALIDAD',
+  url: 'https://seguimientoplanificacion.runasp.net/SincronizarPlanificacion.aspx'
+};
+
+function ejecutarSincronizacionPlanificacion() {
+  const clave = PropertiesService.getScriptProperties()
+    .getProperty('CLAVE_SINCRONIZACION');
+  if (!clave) throw new Error('Falta configurar CLAVE_SINCRONIZACION.');
+
+  const hoja = SpreadsheetApp.getActiveSpreadsheet()
+    .getSheetByName(CONFIGURACION_SINCRONIZACION.pestana);
+  if (!hoja) throw new Error('No se encontró la pestaña configurada.');
+
+  const valores = hoja.getDataRange().getDisplayValues();
+  if (valores.length < 2) throw new Error('La pestaña no tiene filas para sincronizar.');
+
+  const columnas = obtenerColumnas(valores[0]);
+  const filasPorCp = {};
+  valores.slice(1).forEach(function (fila) {
+    const sucursal = texto(fila[columnas.sucursal]);
+
+    // Se toman todas las filas. Piedra Buena se descarta por completo.
+    if (normalizar(sucursal).indexOf('piedra buena') >= 0) return;
+
+    const codigoPostal = texto(fila[columnas.cp]).replace(/\D/g, '');
+    const slaHoras = numero(fila[columnas.sla]);
+    const frecuencia = texto(fila[columnas.frecuencia]);
+    const localidad = texto(fila[columnas.localidad]);
+
+    if (!codigoPostal || slaHoras === null || !sucursal || !frecuencia || !localidad) {
+      throw new Error('Hay una fila incompleta para el CP ' + (codigoPostal || '(vacío)') + '.');
+    }
+
+    const actualizacion = {
+      CodigoPostal: codigoPostal,
+      SlaHoras: slaHoras,
+      SucursalDestino: sucursal,
+      Frecuencia: frecuencia,
+      Localidad: localidad
+    };
+    const firmaDatos = [slaHoras, sucursal, frecuencia, localidad].join('|').toLowerCase();
+    if (filasPorCp[codigoPostal] && filasPorCp[codigoPostal].firma !== firmaDatos) {
+      throw new Error('El CP ' + codigoPostal + ' tiene más de una fila válida con datos diferentes.');
+    }
+    filasPorCp[codigoPostal] = { firma: firmaDatos, datos: actualizacion };
+  });
+
+  const filas = Object.keys(filasPorCp).map(function (cp) {
+    return filasPorCp[cp].datos;
+  });
+  if (!filas.length) throw new Error('No se encontraron filas válidas.');
+
+  const cuerpo = JSON.stringify({ Filas: filas });
+  const marcaTiempo = String(Date.now());
+  const firma = Utilities.base64Encode(
+    Utilities.computeHmacSha256Signature(marcaTiempo + '.' + cuerpo, clave));
+  const respuesta = UrlFetchApp.fetch(CONFIGURACION_SINCRONIZACION.url, {
+    method: 'post',
+    contentType: 'application/json',
+    payload: cuerpo,
+    headers: {
+      'X-Planificacion-Timestamp': marcaTiempo,
+      'X-Planificacion-Signature': firma
+    },
+    muteHttpExceptions: true
+  });
+
+  if (respuesta.getResponseCode() !== 200) {
+    throw new Error('La web rechazó la sincronización: ' + respuesta.getContentText());
+  }
+  Logger.log(respuesta.getContentText());
+}
+
+// Ejecutar una sola vez para crear el disparador diario de las 08:00 aprox.
+function crearDisparadorDiario() {
+  ScriptApp.getProjectTriggers().forEach(function (disparador) {
+    if (disparador.getHandlerFunction() === 'ejecutarSincronizacionPlanificacion') {
+      ScriptApp.deleteTrigger(disparador);
+    }
+  });
+  ScriptApp.newTrigger('ejecutarSincronizacionPlanificacion')
+    .timeBased().atHour(8).everyDays(1).create();
+}
+
+function obtenerColumnas(encabezados) {
+  const buscar = function (nombre) {
+    const indice = encabezados.map(normalizar).indexOf(normalizar(nombre));
+    if (indice < 0) throw new Error('No existe la columna "' + nombre + '".');
+    return indice;
+  };
+  return {
+    cp: buscar(CONFIGURACION_SINCRONIZACION.encabezadoCp),
+    sla: buscar(CONFIGURACION_SINCRONIZACION.encabezadoSla),
+    sucursal: buscar(CONFIGURACION_SINCRONIZACION.encabezadoSucursal),
+    frecuencia: buscar(CONFIGURACION_SINCRONIZACION.encabezadoFrecuencia),
+    localidad: buscar(CONFIGURACION_SINCRONIZACION.encabezadoLocalidad)
+  };
+}
+
+function numero(valor) {
+  const coincidencia = texto(valor).replace(',', '.').match(/\d+(\.\d+)?/);
+  return coincidencia ? Number(coincidencia[0]) : null;
+}
+
+function texto(valor) { return String(valor || '').trim(); }
+
+function normalizar(valor) {
+  return texto(valor).toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}

@@ -27,7 +27,6 @@ namespace SeguimientoCiclos
                 RestringirProgramasParaCustomer();
                 RestaurarProgramaSeleccionado();
                 CargarCiclos();
-                RestringirTipoArchivoParaInvitado();
                 ConfigurarTipoArchivo();
             }
         }
@@ -70,7 +69,8 @@ namespace SeguimientoCiclos
             try
             {
                 if (ddlTipo.SelectedValue != "Pedidos" &&
-                    ddlTipo.SelectedValue != "Planificacion")
+                    ddlTipo.SelectedValue != "Planificacion" &&
+                    ddlTipo.SelectedValue != "ActualizarBaseBeta")
                 {
                     MostrarMensaje("El tipo de archivo seleccionado no está habilitado.", false);
                     return;
@@ -82,27 +82,46 @@ namespace SeguimientoCiclos
                     return;
                 }
 
-                int programaId = Convert.ToInt32(ddlPrograma.SelectedValue);
                 int cicloId = Convert.ToInt32(ddlCiclo.SelectedValue);
-                string programa = ddlPrograma.SelectedItem.Text;
+                Ciclo cicloSeleccionado = cicloNegocio.ObtenerPorId(cicloId);
+                if (cicloSeleccionado == null || !cicloSeleccionado.Activo)
+                {
+                    MostrarMensaje("El ciclo seleccionado no existe o está cerrado.", false);
+                    return;
+                }
+
+                // El programa real se toma del ciclo. Así no dependemos de un
+                // ID duplicado de Programas que tenga el mismo nombre (Beta/Austral).
+                int programaId = cicloSeleccionado.ProgramaId;
+                string programa = cicloSeleccionado.ProgramaNombre;
+                if (ddlTipo.SelectedValue == "Planificacion" && string.Equals(
+                    programa, "Beta", StringComparison.OrdinalIgnoreCase))
+                {
+                    MostrarMensaje(
+                        "La planificación Beta se administra desde la página Planificación. " +
+                        "Aquí solo se cargan recetas y guías.", false);
+                    return;
+                }
+                if (ddlTipo.SelectedValue == "ActualizarBaseBeta" &&
+                    !string.Equals(programa, "Beta", StringComparison.OrdinalIgnoreCase))
+                {
+                    MostrarMensaje("La actualización de la base solo está disponible para Beta.", false);
+                    return;
+                }
                 if (EsCustomer() && !string.Equals(
                     programa, "Beta", StringComparison.OrdinalIgnoreCase))
                 {
                     MostrarMensaje("El usuario customer solo puede importar recetas de Beta.", false);
                     return;
                 }
+                if (string.Equals(programa, "Beta", StringComparison.OrdinalIgnoreCase))
+                    cicloNegocio.AsegurarBaseBeta(cicloId);
                 fuArchivo.FileContent.Position = 0;
 
                 if (ddlTipo.SelectedValue == "Planificacion")
                 {
                     int cantidad;
                     if (string.Equals(
-                        programa, "Beta", StringComparison.OrdinalIgnoreCase))
-                    {
-                        cantidad = importacionPlanificacionNegocio.ImportarBeta(
-                            programaId, cicloId, fuArchivo.FileContent);
-                    }
-                    else if (string.Equals(
                         programa, "Austral", StringComparison.OrdinalIgnoreCase))
                     {
                         cantidad = importacionPlanificacionNegocio.ImportarAustral(
@@ -124,6 +143,18 @@ namespace SeguimientoCiclos
                     MostrarMensaje(
                         "Planificacion importada correctamente. APM guardados: " +
                         cantidad + ".", true);
+                    return;
+                }
+
+                if (ddlTipo.SelectedValue == "ActualizarBaseBeta")
+                {
+                    int cantidad = importacionPlanificacionNegocio.ActualizarBaseBetaDesdeExportacion(
+                        programaId, cicloId, fuArchivo.FileContent);
+                    importacionPedidosNegocio.RegistrarImportacionPlanificacion(
+                        cicloId, Path.GetFileName(fuArchivo.FileName), cantidad, ObtenerUsuario());
+                    MostrarMensaje(
+                        "Base Beta actualizada: " + cantidad +
+                        " APM. Se actualizó el ciclo seleccionado y la base para los próximos ciclos.", true);
                     return;
                 }
 
@@ -161,20 +192,33 @@ namespace SeguimientoCiclos
 
         private void ConfigurarTipoArchivo()
         {
-            bool requiereCiclo = true;
-            valCiclo.Enabled = true;
-            ddlCiclo.Enabled = true;
-            lblCiclo.Text = requiereCiclo
-                ? "Ciclo"
-                : "Ciclo (opcional para el padrón)";
-        }
-
-        private void RestringirTipoArchivoParaInvitado()
-        {
-            if (EsAdministrador()) return;
+            bool esBeta = ddlPrograma.SelectedItem != null && string.Equals(
+                ddlPrograma.SelectedItem.Text, "Beta", StringComparison.OrdinalIgnoreCase);
+            string tipoAnterior = ddlTipo.SelectedValue;
 
             ddlTipo.Items.Clear();
-            ddlTipo.Items.Add(new ListItem("Pedidos / Recetas / Guias", "Pedidos"));
+            if (EsAdministrador() && esBeta)
+            {
+                ddlTipo.Items.Add(new ListItem(
+                    "Actualizar base Beta (Excel exportado)", "ActualizarBaseBeta"));
+            }
+            else if (EsAdministrador())
+            {
+                ddlTipo.Items.Add(new ListItem(
+                    "Planificación (padrón inicial)", "Planificacion"));
+            }
+            ddlTipo.Items.Add(new ListItem("Pedidos / Recetas / Guías", "Pedidos"));
+
+            ListItem tipoGuardado = ddlTipo.Items.FindByValue(tipoAnterior);
+            if (tipoGuardado != null)
+            {
+                ddlTipo.ClearSelection();
+                tipoGuardado.Selected = true;
+            }
+
+            valCiclo.Enabled = true;
+            ddlCiclo.Enabled = true;
+            lblCiclo.Text = "Ciclo";
         }
 
         private void RestringirProgramasParaCustomer()
@@ -280,15 +324,24 @@ namespace SeguimientoCiclos
 
         private void CargarCiclos()
         {
-            int programaId = ObtenerProgramaSeleccionadoId();
-            ddlCiclo.DataSource =
-                cicloNegocio.ListarActivosPorPrograma(programaId);
-            ddlCiclo.DataTextField = "FechaInicio";
-            ddlCiclo.DataValueField = "Id";
-            ddlCiclo.DataTextFormatString = "{0:dd/MM/yyyy}";
-            ddlCiclo.DataBind();
-            ddlCiclo.Items.Insert(
-                0, new ListItem("Seleccione...", string.Empty));
+            string programa = ddlPrograma.SelectedItem == null
+                ? string.Empty
+                : ddlPrograma.SelectedItem.Text;
+
+            ddlCiclo.Items.Clear();
+            ddlCiclo.Items.Add(new ListItem("Seleccione...", string.Empty));
+            foreach (Ciclo ciclo in cicloNegocio.Listar())
+            {
+                if (ciclo.Activo && string.Equals(
+                    ciclo.ProgramaNombre,
+                    programa,
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    ddlCiclo.Items.Add(new ListItem(
+                        ciclo.FechaInicio.ToString("dd/MM/yyyy"),
+                        ciclo.Id.ToString()));
+                }
+            }
             RestaurarCicloSeleccionado();
         }
 

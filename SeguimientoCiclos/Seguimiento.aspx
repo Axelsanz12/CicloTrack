@@ -77,6 +77,14 @@
                     TextMode="Number" min="1" max="365" placeholder="Ej.: 5" />
                 <div class="form-text">Calcula la capacidad automáticamente.</div>
             </asp:Panel>
+            <asp:Panel ID="pnlModoReplanificacion" runat="server" CssClass="col-lg-3">
+                <label class="form-label">Modo de replanificación</label>
+                <asp:DropDownList ID="ddlModoReplanificacion" runat="server" CssClass="form-select">
+                    <asp:ListItem Text="Conservar días manuales" Value="Conservar" />
+                    <asp:ListItem Text="Replanificar todo" Value="Completa" />
+                </asp:DropDownList>
+                <div class="form-text">El SLA y la prioridad siempre se respetan.</div>
+            </asp:Panel>
             <div class="col-12">
                 <div class="acciones-seguimiento">
                     <asp:Button ID="btnAplicarFiltros" runat="server"
@@ -101,7 +109,7 @@
                     CssClass="btn btn-warning"
                     Text="Replanificar"
                     OnClick="btnReplanificar_Click"
-                    OnClientClick="return confirm('¿Confirma que desea reemplazar la planificación guardada con los días indicados?');" />
+                    OnClientClick="return confirm('¿Confirma la replanificación del ciclo seleccionado?');" />
                 </div>
             </asp:Panel>
         </div>

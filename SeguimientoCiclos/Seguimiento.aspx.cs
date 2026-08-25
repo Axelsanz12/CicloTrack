@@ -12,6 +12,11 @@ namespace SeguimientoCiclos
 {
     public partial class Seguimiento : System.Web.UI.Page
     {
+        // Declarados aquí porque este proyecto conserva archivos designer heredados
+        // en codificación ANSI.
+        protected Panel pnlModoReplanificacion;
+        protected DropDownList ddlModoReplanificacion;
+
         private const string ClaveCicloSeleccionado = "CicloSeleccionadoId";
         private const string ClaveProgramaSeleccionado = "ProgramaSeleccionadoId";
         private readonly ProgramaNegocio programaNegocio = new ProgramaNegocio();
@@ -22,8 +27,15 @@ namespace SeguimientoCiclos
 
         protected void Page_Load(object sender, EventArgs e)
         {
+            // Seguimiento es operativo: al volver a la página se debe consultar
+            // la base y no reutilizar una grilla anterior del navegador.
+            Response.Cache.SetCacheability(System.Web.HttpCacheability.NoCache);
+            Response.Cache.SetNoStore();
+            Response.Cache.SetExpires(DateTime.UtcNow.AddMinutes(-1));
+
             bool esAdministrador = EsAdministrador();
             pnlReplanificacion.Visible = esAdministrador;
+            pnlModoReplanificacion.Visible = esAdministrador;
             pnlBotonReplanificar.Visible = esAdministrador;
             if (!IsPostBack)
             {
@@ -167,7 +179,12 @@ namespace SeguimientoCiclos
                         ? Context.User.Identity.Name
                         : "Usuario local";
 
-                pedidosNegocio.Replanificar(cicloId, usuario, diasPlanificacion);
+                bool conservarCambios = string.Equals(
+                    ddlModoReplanificacion.SelectedValue,
+                    "Conservar",
+                    StringComparison.OrdinalIgnoreCase);
+                pedidosNegocio.Replanificar(cicloId, usuario, diasPlanificacion,
+                    conservarCambios);
                 ReiniciarPaginacion();
                 CargarCiclos();
                 CargarDias();
@@ -176,7 +193,9 @@ namespace SeguimientoCiclos
                 CargarAvisos();
                 pnlMensaje.Visible = true;
                 pnlMensaje.CssClass = "alert alert-success";
-                lblMensaje.Text = "La planificación se generó correctamente y los filtros fueron actualizados.";
+                lblMensaje.Text = conservarCambios
+                    ? "La planificación se generó conservando los días manuales."
+                    : "La planificación completa se generó correctamente.";
             }
             catch (Exception ex)
             {
@@ -255,14 +274,23 @@ namespace SeguimientoCiclos
 
         private void CargarCiclos()
         {
-            int programaId = ObtenerProgramaSeleccionadoId();
+            string programa = ddlPrograma.SelectedItem == null
+                ? string.Empty
+                : ddlPrograma.SelectedItem.Text;
 
-            ddlCiclo.DataSource = cicloNegocio.ListarActivosPorPrograma(programaId);
-            ddlCiclo.DataTextField = "FechaInicio";
-            ddlCiclo.DataValueField = "Id";
-            ddlCiclo.DataTextFormatString = "{0:dd/MM/yyyy}";
-            ddlCiclo.DataBind();
-            ddlCiclo.Items.Insert(0, new ListItem("Seleccione...", string.Empty));
+            ddlCiclo.Items.Clear();
+            ddlCiclo.Items.Add(new ListItem("Seleccione...", string.Empty));
+            foreach (Ciclo ciclo in cicloNegocio.Listar())
+            {
+                if (ciclo.Activo && string.Equals(
+                    ciclo.ProgramaNombre, programa,
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    ddlCiclo.Items.Add(new ListItem(
+                        ciclo.FechaInicio.ToString("dd/MM/yyyy"),
+                        ciclo.Id.ToString()));
+                }
+            }
             RestaurarCicloSeleccionado();
             CargarConfiguracionCiclo();
         }
@@ -297,19 +325,6 @@ namespace SeguimientoCiclos
             {
                 ddlCiclo.ClearSelection();
                 item.Selected = true;
-                return;
-            }
-
-            int programaId = ObtenerProgramaSeleccionadoId();
-            int cicloConPedidos = programaId > 0
-                ? pedidosNegocio.ObtenerUltimoCicloConPedidos(programaId)
-                : 0;
-            item = ddlCiclo.Items.FindByValue(cicloConPedidos.ToString());
-            if (item != null)
-            {
-                ddlCiclo.ClearSelection();
-                item.Selected = true;
-                Session[ObtenerClaveCicloSeleccionado()] = item.Value;
                 return;
             }
 
@@ -509,6 +524,8 @@ namespace SeguimientoCiclos
 
         private void ActualizarIndicadores(DataTable seguimiento)
         {
+            ISet<string> apms =
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             ISet<string> apmsConPedido =
                 new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             ISet<string> pedidos =
@@ -524,6 +541,10 @@ namespace SeguimientoCiclos
             {
                 foreach (DataRow fila in seguimiento.Rows)
                 {
+                    string clienteCodigo = Convert.ToString(fila["ClienteCodigo"]);
+                    if (!string.IsNullOrWhiteSpace(clienteCodigo))
+                        apms.Add(clienteCodigo);
+
                     string numeroPedido =
                         Convert.ToString(fila["NumeroPedidoMulti"]);
 
@@ -532,7 +553,6 @@ namespace SeguimientoCiclos
                         continue;
                     }
 
-                    string clienteCodigo = Convert.ToString(fila["ClienteCodigo"]);
                     if (!string.IsNullOrWhiteSpace(clienteCodigo))
                     {
                         apmsConPedido.Add(clienteCodigo);
@@ -570,7 +590,7 @@ namespace SeguimientoCiclos
             int totalRemitidos = pedidosRemitidos.Count;
             int totalEntregados = pedidosEntregados.Count;
 
-            lblTotalApm.Text = apmsConPedido.Count.ToString();
+            lblTotalApm.Text = apms.Count.ToString();
             lblConPedido.Text = totalPedidos.ToString();
             lblGuiasGestionadas.Text = guiasGeneradas.Count.ToString();
             lblRemitidos.Text = totalRemitidos.ToString();

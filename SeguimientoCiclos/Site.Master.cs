@@ -6,20 +6,23 @@ namespace SeguimientoCiclos
 {
     public partial class SiteMaster : System.Web.UI.MasterPage
     {
-        protected HtmlGenericControl pnlUsuario;
-        protected Label lblUsuario;
-        protected HtmlGenericControl pnlSalir;
-
         protected void Page_Load(object sender, EventArgs e)
         {
             bool autenticado = Context.User != null && Context.User.Identity.IsAuthenticated;
             bool esCustomer = autenticado && Context.User.IsInRole("Customer");
+            bool esInvitado = autenticado && Context.User.IsInRole("Invitado");
+
             pnlUsuario.Visible = autenticado;
             pnlSalir.Visible = autenticado;
-            lnkTurnos.Visible = autenticado;
+
+
+            lnkTurnos.Visible = autenticado && !esInvitado;
             lnkImportar.Visible = autenticado;
-            lnkSeguimiento.Visible = autenticado && !esCustomer;
-            lnkIndicadores.Visible = autenticado && !esCustomer;
+            lnkSeguimiento.Visible = autenticado;
+
+
+            lnkPlanificacion.Visible = autenticado && Context.User.IsInRole("Administrador");
+            lnkIndicadores.Visible = autenticado && !esCustomer && !esInvitado;
             lnkCiclos.Visible = autenticado && Context.User.IsInRole("Administrador");
             lnkMarca.NavigateUrl = esCustomer ? "~/Turnos.aspx" : "~/Inicio.aspx";
             if (autenticado)

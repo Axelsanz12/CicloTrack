@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Generar machineKey</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 850px; margin: 40px auto; padding: 0 20px; color: #172033; }
+    label { display: block; margin: 22px 0 7px; font-weight: 650; }
+    textarea { box-sizing: border-box; width: 100%; min-height: 90px; padding: 12px; font-family: monospace; overflow-wrap: anywhere; }
+    button { margin-top: 22px; padding: 11px 18px; cursor: pointer; }
+    .nota { color: #536078; }
+  </style>
+</head>
+<body>
+  <h1>Generador local de machineKey</h1>
+  <p class="nota">Las claves se generan dentro de este navegador y no se envían a ningún servidor.</p>
+  <label for="validation">validationKey (primera clave)</label>
+  <textarea id="validation" readonly></textarea>
+  <label for="decryption">decryptionKey (segunda clave)</label>
+  <textarea id="decryption" readonly></textarea>
+  <button id="generate" type="button">Generar claves nuevas</button>
+  <script>
+    function randomHex(size) {
+      const bytes = new Uint8Array(size);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+    function generate() {
+      document.getElementById('validation').value = randomHex(64);
+      document.getElementById('decryption').value = randomHex(32);
+    }
+    document.getElementById('generate').addEventListener('click', generate);
+    generate();
+  </script>
+</body>
+</html>

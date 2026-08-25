@@ -5,4 +5,9 @@
   <add key="Seguridad.Admin.PasswordHash" value="" />
   <add key="Seguridad.Invitado.Usuario" value="" />
   <add key="Seguridad.Invitado.PasswordHash" value="" />
+  <add key="Seguridad.Customer.Usuario" value="" />
+  <add key="Seguridad.Customer.PasswordHash" value="" />
+  <add key="Seguridad.Seguridad.Usuario" value="" />
+  <add key="Seguridad.Seguridad.PasswordHash" value="" />
+  <add key="Sincronizacion.Planificacion.ClaveSecreta" value="" />
 </appSettings>

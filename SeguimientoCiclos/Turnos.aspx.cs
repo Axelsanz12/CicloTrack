@@ -32,6 +32,12 @@ namespace SeguimientoCiclos
 
         protected void Page_Load(object sender, EventArgs e)
         {
+            // Los datos de turnos dependen de la configuración del APM.
+            // No se reutiliza una respuesta anterior del navegador.
+            Response.Cache.SetCacheability(System.Web.HttpCacheability.NoCache);
+            Response.Cache.SetNoStore();
+            Response.Cache.SetExpires(DateTime.UtcNow.AddMinutes(-1));
+
             if (!IsPostBack)
             {
                 CargarProgramas();
@@ -211,6 +217,7 @@ namespace SeguimientoCiclos
                     StringComparison.OrdinalIgnoreCase))
                 {
                     programasBeta.Add(programa);
+                    break;
                 }
             }
 
@@ -222,14 +229,21 @@ namespace SeguimientoCiclos
 
         private void CargarCiclos()
         {
-            int programaId;
-            int.TryParse(ddlPrograma.SelectedValue, out programaId);
-            ddlCiclo.DataSource = cicloNegocio.ListarActivosPorPrograma(programaId);
-            ddlCiclo.DataTextField = "FechaInicio";
-            ddlCiclo.DataValueField = "Id";
-            ddlCiclo.DataTextFormatString = "{0:dd/MM/yyyy}";
-            ddlCiclo.DataBind();
+            // Se filtra por el nombre visible, no por un ID histórico de
+            // Programas, para que todos los ciclos Beta aparezcan juntos.
+            ddlCiclo.Items.Clear();
             ddlCiclo.Items.Insert(0, new ListItem("Seleccione...", string.Empty));
+            foreach (SeguimientoCiclos.Dominio.Ciclo ciclo in cicloNegocio.Listar())
+            {
+                if (ciclo.Activo && string.Equals(
+                    ciclo.ProgramaNombre, NombrePrograma,
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    ddlCiclo.Items.Add(new ListItem(
+                        ciclo.FechaInicio.ToString("dd/MM/yyyy"),
+                        ciclo.Id.ToString()));
+                }
+            }
             RestaurarCicloSeleccionado();
         }
 

@@ -17,6 +17,13 @@ namespace SeguimientoCiclos
 
         protected void Page_Load(object sender, EventArgs e)
         {
+            if (Context.User != null && Context.User.IsInRole("Invitado"))
+            {
+                Response.Redirect("~/Inicio.aspx", false);
+                Context.ApplicationInstance.CompleteRequest();
+                return;
+            }
+
             if (!IsPostBack)
             {
                 CargarProgramas();
