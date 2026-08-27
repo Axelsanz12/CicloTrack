@@ -54,6 +54,52 @@
                 CssClass="btn btn-outline-success mt-3"
                 Text="Exportar a Excel"
                 OnClick="btnExportar_Click" />
+            <asp:Button ID="btnExportarCompleto" runat="server"
+                CssClass="btn btn-success mt-3 ms-2"
+                Text="Exportar turnos completo"
+                OnClick="btnExportarCompleto_Click" />
+            <asp:Panel ID="pnlReturnado" runat="server" CssClass="border-top mt-3 pt-3">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label class="form-label">Buscar APM para returnar</label>
+                        <asp:TextBox ID="txtBuscarApmReturnado" runat="server"
+                            CssClass="form-control"
+                            placeholder="Escriba nombre o código"
+                            autocomplete="off" />
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label">APM seleccionado</label>
+                        <asp:DropDownList ID="ddlApmReturnado" runat="server"
+                            CssClass="form-select" />
+                    </div>
+                    <div class="col-md-3">
+                        <asp:Button ID="btnReturnar" runat="server"
+                            CssClass="btn btn-warning w-100"
+                            Text="Returnar"
+                            CausesValidation="false"
+                            OnClick="btnReturnar_Click" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Observación del Returnado</label>
+                        <asp:TextBox ID="txtObservacionReturnado" runat="server"
+                            CssClass="form-control" TextMode="MultiLine" Rows="2"
+                            MaxLength="500" placeholder="Obligatoria al confirmar" />
+                    </div>
+                </div>
+                <div class="form-text">
+                    Solo se habilitan la fecha y el horario de turnos asignados que todavía no fueron entregados.
+                </div>
+            </asp:Panel>
+            <asp:Panel ID="pnlExportarHistorial" runat="server" CssClass="border-top mt-3 pt-3">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-5"><label class="form-label">Contraseña del histórico</label>
+                        <asp:TextBox ID="txtPasswordHistorial" runat="server" CssClass="form-control"
+                            TextMode="Password" autocomplete="new-password" /></div>
+                    <div class="col-md-4"><asp:Button ID="btnExportarHistorial" runat="server"
+                        CssClass="btn btn-outline-dark w-100" Text="Exportar histórico de Returnados"
+                        OnClick="btnExportarHistorial_Click" /></div>
+                </div>
+            </asp:Panel>
         </div>
     </div>
 
@@ -93,6 +139,7 @@
     <div class="table-responsive grid-contenedor">
         <asp:GridView ID="gvTurnos" runat="server"
             AutoGenerateColumns="false"
+            DataKeyNames="PedidoId,ClienteCodigo,FechaTurno,FranjaHoraria,EstadoTurno"
             CssClass="table table-striped table-hover align-middle mb-0 grid-turnos"
             AllowPaging="true"
             PageSize="20"
@@ -125,6 +172,8 @@
                 <asp:BoundField DataField="Analista" HeaderText="Analista" />
                 <asp:BoundField DataField="ClienteCodigo" HeaderText="Cliente" />
                 <asp:BoundField DataField="Apm" HeaderText="APM" />
+                <asp:BoundField DataField="CantidadReturnados" HeaderText="Returnados" />
+                <asp:BoundField DataField="UltimaObservacion" HeaderText="Última observación" />
                 <asp:BoundField DataField="Provincia" HeaderText="Provincia" />
                 <asp:BoundField DataField="Localidad" HeaderText="Localidad" />
                 <asp:BoundField DataField="FrecuenciaEntrega" HeaderText="Frecuencia" />
@@ -132,6 +181,7 @@
                     HeaderText="Día planificado"
                     DataFormatString="{0:dd/MM/yyyy}" />
                 <asp:BoundField DataField="NumeroEntrega" HeaderText="Nro. entrega" />
+                <asp:BoundField DataField="Remito" HeaderText="Remito" />
             </Columns>
             <PagerStyle CssClass="pagination-container" />
         </asp:GridView>
@@ -140,4 +190,32 @@
 
 <asp:Content ID="ScriptsPagina" ContentPlaceHolderID="ScriptsContent" runat="server">
     <script src="<%: ResolveUrl("~/Scripts/filtros-dinamicos.js?v=20260819b") %>"></script>
+    <script>
+        (function () {
+            "use strict";
+            document.addEventListener("DOMContentLoaded", function () {
+                var buscar = document.getElementById("<%= txtBuscarApmReturnado.ClientID %>");
+                var lista = document.getElementById("<%= ddlApmReturnado.ClientID %>");
+                if (!buscar || !lista) return;
+
+                var opciones = Array.prototype.map.call(lista.options, function (opcion) {
+                    return { value: opcion.value, text: opcion.text };
+                });
+
+                buscar.addEventListener("input", function () {
+                    var texto = (buscar.value || "").toLocaleLowerCase();
+                    var seleccionado = lista.value;
+                    lista.options.length = 0;
+                    opciones.forEach(function (opcion) {
+                        if (!texto || opcion.text.toLocaleLowerCase().indexOf(texto) >= 0) {
+                            lista.add(new Option(opcion.text, opcion.value));
+                        }
+                    });
+                    if (Array.prototype.some.call(lista.options, function (opcion) {
+                        return opcion.value === seleccionado;
+                    })) lista.value = seleccionado;
+                });
+            });
+        }());
+    </script>
 </asp:Content>

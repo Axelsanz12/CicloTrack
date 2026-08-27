@@ -48,6 +48,7 @@
         }
 
         var controles = fila.querySelectorAll("[data-turno-automatico='true']");
+        var mantenerBloqueado = false;
         controles.forEach(function (item) { item.disabled = true; });
         window.fetch(url.getAttribute("data-url"), {
             method: "POST",
@@ -74,12 +75,16 @@
             mostrarNotificacionTurnos(
                 resultado.Mensaje || "Turno actualizado.",
                 resultado.Correcto === true);
+            mantenerBloqueado = resultado.Correcto === true &&
+                estado.value === "Turnado";
         })
         .catch(function (error) {
             mostrarNotificacionTurnos(error.message || "No se pudo guardar el turno.", false);
         })
         .finally(function () {
-            controles.forEach(function (item) { item.disabled = false; });
+            controles.forEach(function (item) {
+                item.disabled = mantenerBloqueado;
+            });
         });
     }
 

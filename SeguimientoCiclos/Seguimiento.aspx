@@ -71,6 +71,11 @@
                     <asp:ListItem Text="Sin guía generada" Value="Sin" />
                 </asp:DropDownList>
             </div>
+            <div class="col-lg-3">
+                <label class="form-label" for="<%= txtFiltroApm.ClientID %>">APM</label>
+                <asp:TextBox ID="txtFiltroApm" runat="server" CssClass="form-control"
+                    MaxLength="200" placeholder="Buscar por nombre" />
+            </div>
             <asp:Panel ID="pnlReplanificacion" runat="server" CssClass="col-lg-3">
                 <label class="form-label" for="<%= txtDiasPlanificacion.ClientID %>">Días para replanificar</label>
                 <asp:TextBox ID="txtDiasPlanificacion" runat="server" CssClass="form-control"

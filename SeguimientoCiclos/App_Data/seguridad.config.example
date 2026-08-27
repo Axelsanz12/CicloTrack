@@ -9,5 +9,6 @@
   <add key="Seguridad.Customer.PasswordHash" value="" />
   <add key="Seguridad.Seguridad.Usuario" value="" />
   <add key="Seguridad.Seguridad.PasswordHash" value="" />
+  <add key="Seguridad.Returnados.PasswordHash" value="" />
   <add key="Sincronizacion.Planificacion.ClaveSecreta" value="" />
 </appSettings>

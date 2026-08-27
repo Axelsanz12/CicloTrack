@@ -1,0 +1,40 @@
+{
+  "input": "C:\\Users\\sanza\\Desktop\\HLchip\\SeguimientoCiclos\\.doc-work\\ieee830\\Modelo-IEEE830.docx",
+  "fonts_by_char_count": {},
+  "direct_run_formatting_runs": 8,
+  "direct_paragraph_formatting_paragraphs": 0,
+  "heading_like_paragraphs_not_heading_style": [],
+  "examples": {
+    "direct_run_formatting": [
+      {
+        "para_index": 1,
+        "run_text": "<",
+        "style": "Normal"
+      },
+      {
+        "para_index": 1,
+        "run_text": "Nombre del proyecto",
+        "style": "Normal"
+      },
+      {
+        "para_index": 4,
+        "run_text": "Especificaciones de Requerimientos de Software",
+        "style": "Normal"
+      },
+      {
+        "para_index": 35,
+        "run_text": "________________________________________________________________________________",
+        "style": "footnote text"
+      },
+      {
+        "para_index": 35,
+        "run_text": "Tenga en cuenta que este documento debe contener ",
+        "style": "footnote text"
+      }
+    ]
+  },
+  "notes": [
+    "Direct formatting is not always wrong, but it often causes inconsistent output when templates change.",
+    "Heading-like paragraphs not using Heading styles can break TOC and accessibility."
+  ]
+}

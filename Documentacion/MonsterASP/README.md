@@ -55,8 +55,11 @@ el ejemplo local.
 - La contrasena anterior guardada por Visual Studio fue eliminada del perfil
   local; Visual Studio debe solicitar la nueva en la proxima publicacion.
 - No guardar la contrasena en `.pubxml`, scripts ni documentacion.
-- Antes de volver a publicar, configurar el perfil para que no reemplace la
-  cadena SQL de produccion por la cadena local.
+- El perfil local `site82326-WebDeploy` incluye la regla
+  `ConservarWebConfigProduccion`: Web Deploy omite `web.config` y conserva la
+  conexion SQL configurada directamente en MonsterASP.
+- Si se descarga o importa nuevamente el perfil de MonsterASP, volver a agregar
+  esa regla antes de publicar, porque los perfiles se mantienen fuera de Git.
 
 ## Incidentes conocidos
 
@@ -86,7 +89,8 @@ cadena generada por MonsterASP y evitar caracteres XML sin escapar.
 
 1. Confirmar que el proyecto compila en `Release`.
 2. Confirmar que el perfil excluye `App_Data`.
-3. Confirmar que la publicacion conservara la cadena SQL de produccion.
+3. En la vista previa, confirmar que `Web.config` no figure entre los archivos
+   que se reemplazaran.
 4. Realizar un solo intento de publicacion.
 5. Probar inicio de sesion, Seguimiento, Turnos e Indicadores.
 6. Revisar `Websites > Manage > Logs` si aparece un error 500.

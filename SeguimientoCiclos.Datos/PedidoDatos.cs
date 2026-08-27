@@ -56,6 +56,7 @@ namespace SeguimientoCiclos.Datos
             LEFT JOIN dbo.Pedidos P ON P.CicloApmId = CA.Id
             LEFT JOIN Cantidades C ON C.PedidoId = P.Id
             WHERE CA.CicloId = @CicloId
+                AND (@FiltroApm = N'' OR CA.Fantasia LIKE N'%' + @FiltroApm + N'%')
                 AND (@Dia IS NULL OR P.DiaPlanificado = @Dia)
                 AND
                 (
@@ -324,7 +325,8 @@ namespace SeguimientoCiclos.Datos
             string filtroEntrega,
             string numeroPedido,
             string numeroGuia,
-            string filtroGuiaGestionada)
+            string filtroGuiaGestionada,
+            string filtroApm = null)
         {
             return accesoDatos.EjecutarConsulta(
                 ConsultaSeguimiento,
@@ -354,6 +356,10 @@ namespace SeguimientoCiclos.Datos
                 new SqlParameter("@GuiaGestionada", SqlDbType.NVarChar, 10)
                 {
                     Value = filtroGuiaGestionada ?? string.Empty
+                },
+                new SqlParameter("@FiltroApm", SqlDbType.NVarChar, 200)
+                {
+                    Value = (filtroApm ?? string.Empty).Trim()
                 });
         }
 

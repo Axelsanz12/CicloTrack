@@ -89,6 +89,13 @@ namespace SeguimientoCiclos.Negocio
                 : turnoDatos.ListarAnalistas(cicloId);
         }
 
+        public DataTable ListarApmsReturnables(int cicloId)
+        {
+            return cicloId <= 0
+                ? new DataTable()
+                : turnoDatos.ListarApmsReturnables(cicloId);
+        }
+
         public DataTable ListarParaExportar(
             int cicloId,
             string analista,
@@ -99,6 +106,19 @@ namespace SeguimientoCiclos.Negocio
                 throw new ArgumentException("Debe seleccionar un ciclo.");
 
             return turnoDatos.ListarParaExportar(
+                cicloId, analista, estado, fechaPlanificada);
+        }
+
+        public DataTable ListarCompletoParaExportar(
+            int cicloId,
+            string analista,
+            string estado,
+            DateTime? fechaPlanificada)
+        {
+            if (cicloId <= 0)
+                throw new ArgumentException("Debe seleccionar un ciclo.");
+
+            return turnoDatos.ListarCompletoParaExportar(
                 cicloId, analista, estado, fechaPlanificada);
         }
 
@@ -174,25 +194,32 @@ namespace SeguimientoCiclos.Negocio
 
         public IList<string> ObtenerFranjas(string frecuencia, string apm)
         {
-            string apmNormalizado = Normalizar(apm).ToUpperInvariant();
-            string horarioEspecial;
-            if (HorariosEspeciales.TryGetValue(apmNormalizado, out horarioEspecial))
-                return new List<string> { horarioEspecial };
-
-            if (ApmInteriorManana.Contains(apmNormalizado))
-                return new List<string> { "08:00 a 13:00" };
-            if (ApmInteriorTarde.Contains(apmNormalizado))
-                return new List<string> { "14:00 a 18:00" };
-
             return new List<string>
             {
-                "08:00 a 12:00",
-                "12:00 a 16:00",
-                "16:00 a 18:00"
+                "08:00 a 13:00",
+                "14:00 a 18:00"
             };
         }
 
         public void Guardar(
+            int pedidoId,
+            DateTime? fechaTurno,
+            string franjaHoraria,
+            string estado,
+            string frecuencia,
+            string apm,
+            DateTime? fechaGuia,
+            int? slaHoras,
+            ISet<DateTime> feriados)
+        {
+            ValidarCambio(
+                pedidoId, fechaTurno, franjaHoraria, estado,
+                frecuencia, apm, fechaGuia, slaHoras, feriados);
+
+            turnoDatos.Guardar(pedidoId, fechaTurno, franjaHoraria, estado);
+        }
+
+        private void ValidarCambio(
             int pedidoId,
             DateTime? fechaTurno,
             string franjaHoraria,
@@ -233,8 +260,69 @@ namespace SeguimientoCiclos.Negocio
                     throw new InvalidOperationException(
                         "La franja seleccionada no está permitida para este APM.");
             }
+        }
 
-            turnoDatos.Guardar(pedidoId, fechaTurno, franjaHoraria, estado);
+        public void GuardarReturnado(
+            int cicloId,
+            string clienteCodigo,
+            IList<int> pedidoIds,
+            IList<DateTime?> fechas,
+            IList<string> franjas,
+            IList<string> estados,
+            string observacion,
+            ISet<DateTime> feriados)
+        {
+            if (cicloId <= 0 || string.IsNullOrWhiteSpace(clienteCodigo))
+                throw new ArgumentException("Debe seleccionar un APM válido.");
+            if (pedidoIds == null || pedidoIds.Count == 0 ||
+                fechas == null || franjas == null || estados == null ||
+                pedidoIds.Count != fechas.Count ||
+                pedidoIds.Count != franjas.Count ||
+                pedidoIds.Count != estados.Count)
+                throw new ArgumentException("No se detectaron cambios para returnar.");
+            if (string.IsNullOrWhiteSpace(observacion) || observacion.Trim().Length > 500)
+                throw new ArgumentException("La observación es obligatoria y admite hasta 500 caracteres.");
+
+            for (int indice = 0; indice < pedidoIds.Count; indice++)
+            {
+                DataTable datos = turnoDatos.ObtenerDatosParaGuardar(pedidoIds[indice]);
+                if (datos.Rows.Count == 0)
+                    throw new InvalidOperationException(
+                        "No se encontró un pedido Beta válido para returnar.");
+
+                DataRow pedido = datos.Rows[0];
+                ValidarCambio(
+                    pedidoIds[indice],
+                    fechas[indice],
+                    franjas[indice],
+                    estados[indice],
+                    Convert.ToString(pedido["FrecuenciaEntrega"]),
+                    Convert.ToString(pedido["Apm"]),
+                    pedido["FechaOl"] == DBNull.Value
+                        ? (DateTime?)null
+                        : Convert.ToDateTime(pedido["FechaOl"]),
+                    pedido["TiempoEntregaHoras"] == DBNull.Value
+                        ? (int?)null
+                        : Convert.ToInt32(pedido["TiempoEntregaHoras"]),
+                    feriados);
+            }
+
+            turnoDatos.GuardarReturnado(
+                cicloId,
+                clienteCodigo.Trim(),
+                pedidoIds,
+                fechas,
+                franjas,
+                estados,
+                observacion);
+        }
+
+        public DataTable ListarHistorialReturnados(int cicloId, string analista,
+            string estado, DateTime? fechaPlanificada, string filtroApm)
+        {
+            if (cicloId <= 0) throw new ArgumentException("Debe seleccionar un ciclo.");
+            return turnoDatos.ListarHistorialReturnados(
+                cicloId, analista, estado, fechaPlanificada, filtroApm);
         }
 
         public void GuardarDesdePedido(

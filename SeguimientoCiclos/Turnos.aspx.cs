@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
 using System.Globalization;
+using System.Configuration;
+using System.Security.Cryptography;
+using System.Text;
 using System.Web;
 using System.Web.Services;
 using System.Web.UI.WebControls;
@@ -19,6 +22,12 @@ namespace SeguimientoCiclos
         private readonly CicloNegocio cicloNegocio = new CicloNegocio();
         private readonly TurnoNegocio turnoNegocio = new TurnoNegocio();
         private ISet<DateTime> feriados;
+
+        private string ApmReturnadoActivo
+        {
+            get { return Convert.ToString(ViewState["ApmReturnadoActivo"]); }
+            set { ViewState["ApmReturnadoActivo"] = value; }
+        }
 
         private ISet<DateTime> Feriados
         {
@@ -38,12 +47,19 @@ namespace SeguimientoCiclos
             Response.Cache.SetNoStore();
             Response.Cache.SetExpires(DateTime.UtcNow.AddMinutes(-1));
 
+            btnExportarCompleto.Visible =
+                Request.IsAuthenticated && !Context.User.IsInRole("Invitado");
+            pnlReturnado.Visible = PuedeReturnar();
+            pnlExportarHistorial.Visible = PuedeReturnar();
+            ConfigurarBotonReturnar();
+
             if (!IsPostBack)
             {
                 CargarProgramas();
                 CargarCiclos();
                 CargarAnalistas();
                 CargarDias();
+                CargarApmsReturnables();
                 CargarGrilla();
             }
             else if (!string.IsNullOrWhiteSpace(Request.Form["filtroDinamico"]))
@@ -58,6 +74,8 @@ namespace SeguimientoCiclos
             ReiniciarPaginacion();
             CargarAnalistas();
             CargarDias();
+            ApmReturnadoActivo = string.Empty;
+            CargarApmsReturnables();
             CargarGrilla();
         }
 
@@ -76,6 +94,8 @@ namespace SeguimientoCiclos
                 GuardarCicloSeleccionado();
                 CargarAnalistas();
                 CargarDias();
+                ApmReturnadoActivo = string.Empty;
+                CargarApmsReturnables();
             }
 
             CargarGrilla();
@@ -157,11 +177,139 @@ namespace SeguimientoCiclos
                 Convert.ToString(datos["EstadoTurno"]).Trim(),
                 "Entregado",
                 StringComparison.OrdinalIgnoreCase);
-            if (entregado)
+            bool bloqueado = datos["Bloqueado"] != DBNull.Value &&
+                              Convert.ToBoolean(datos["Bloqueado"]);
+            bool habilitadoPorReturnado = bloqueado && PuedeReturnar() &&
+                string.Equals(
+                    Convert.ToString(datos["ClienteCodigo"]),
+                    ApmReturnadoActivo,
+                    StringComparison.OrdinalIgnoreCase);
+
+            if (entregado || (bloqueado && !habilitadoPorReturnado))
             {
                 ddlFecha.Enabled = false;
                 ddlFranja.Enabled = false;
                 ddlEstadoTurno.Enabled = false;
+            }
+            else if (habilitadoPorReturnado)
+            {
+                // Returnar solo permite corregir fecha y horario. El estado
+                // confirmado permanece bloqueado.
+                ddlEstadoTurno.Enabled = false;
+            }
+        }
+
+        protected void btnReturnar_Click(object sender, EventArgs e)
+        {
+            if (!PuedeReturnar())
+            {
+                MostrarMensaje("No tiene permisos para returnar turnos.", false);
+                return;
+            }
+
+            int cicloId;
+            if (!int.TryParse(ddlCiclo.SelectedValue, out cicloId))
+            {
+                MostrarMensaje("Seleccione un ciclo.", false);
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(ApmReturnadoActivo))
+            {
+                string clienteCodigo = ddlApmReturnado.SelectedValue;
+                if (string.IsNullOrWhiteSpace(clienteCodigo))
+                {
+                    MostrarMensaje("Busque y seleccione un APM con turno asignado.", false);
+                    return;
+                }
+
+                ApmReturnadoActivo = clienteCodigo;
+                ReiniciarPaginacion();
+                CargarGrilla();
+                ConfigurarBotonReturnar();
+                MostrarMensaje(
+                    "APM habilitado temporalmente. Modifique fecha u horario y confirme el returnado.",
+                    true);
+                return;
+            }
+
+            var pedidoIds = new List<int>();
+            var fechas = new List<DateTime?>();
+            var franjas = new List<string>();
+            var estados = new List<string>();
+
+            for (int indice = 0; indice < gvTurnos.Rows.Count; indice++)
+            {
+                DataKey clave = gvTurnos.DataKeys[indice];
+                if (!string.Equals(
+                    Convert.ToString(clave.Values["ClienteCodigo"]),
+                    ApmReturnadoActivo,
+                    StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                GridViewRow fila = gvTurnos.Rows[indice];
+                DropDownList fecha = (DropDownList)fila.FindControl("ddlFechaTurno");
+                DropDownList franja = (DropDownList)fila.FindControl("ddlFranja");
+                DropDownList estado = (DropDownList)fila.FindControl("ddlEstadoTurno");
+                if (fecha == null || franja == null || estado == null || !fecha.Enabled)
+                    continue;
+
+                object valorFechaAnterior = clave.Values["FechaTurno"];
+                string fechaAnterior = valorFechaAnterior == null ||
+                                       valorFechaAnterior == DBNull.Value ||
+                                       string.IsNullOrWhiteSpace(Convert.ToString(valorFechaAnterior))
+                    ? string.Empty
+                    : Convert.ToDateTime(valorFechaAnterior).ToString("yyyy-MM-dd");
+                string franjaAnterior = Convert.ToString(clave.Values["FranjaHoraria"]);
+                if (string.Equals(fecha.SelectedValue, fechaAnterior, StringComparison.Ordinal) &&
+                    string.Equals(franja.SelectedValue, franjaAnterior, StringComparison.Ordinal))
+                    continue;
+
+                int pedidoId;
+                if (!int.TryParse(Convert.ToString(clave.Values["PedidoId"]), out pedidoId))
+                    continue;
+
+                DateTime fechaSeleccionada;
+                pedidoIds.Add(pedidoId);
+                fechas.Add(DateTime.TryParseExact(
+                    fecha.SelectedValue,
+                    "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out fechaSeleccionada)
+                        ? (DateTime?)fechaSeleccionada.Date
+                        : null);
+                franjas.Add(franja.SelectedValue);
+                estados.Add(estado.SelectedValue);
+            }
+
+            if (pedidoIds.Count == 0)
+            {
+                MostrarMensaje("No se detectaron cambios para confirmar.", false);
+                return;
+            }
+
+            try
+            {
+                turnoNegocio.GuardarReturnado(
+                    cicloId,
+                    ApmReturnadoActivo,
+                    pedidoIds,
+                    fechas,
+                    franjas,
+                    estados,
+                    txtObservacionReturnado.Text,
+                    Feriados);
+                ApmReturnadoActivo = string.Empty;
+                txtObservacionReturnado.Text = string.Empty;
+                CargarApmsReturnables();
+                CargarGrilla();
+                ConfigurarBotonReturnar();
+                MostrarMensaje("Returnado confirmado. El turno volvió a quedar bloqueado.", true);
+            }
+            catch (Exception ex)
+            {
+                MostrarMensaje(ex.Message, false);
             }
         }
 
@@ -204,6 +352,88 @@ namespace SeguimientoCiclos
                 new ExportacionExcel.Columna("Analista", "Analista"),
                 new ExportacionExcel.Columna("Frecuencia", "Frecuencia"),
                 new ExportacionExcel.Columna("Observaciones", "Observaciones"));
+        }
+
+        protected void btnExportarCompleto_Click(object sender, EventArgs e)
+        {
+            if (!Request.IsAuthenticated || Context.User.IsInRole("Invitado"))
+            {
+                Response.StatusCode = 403;
+                MostrarMensaje("No tiene permisos para generar este reporte.", false);
+                return;
+            }
+
+            int cicloId;
+            if (!int.TryParse(ddlCiclo.SelectedValue, out cicloId))
+            {
+                MostrarMensaje("Seleccione un ciclo.", false);
+                return;
+            }
+
+            DataTable tabla = turnoNegocio.ListarCompletoParaExportar(
+                cicloId,
+                ddlAnalista.SelectedValue,
+                ddlEstado.SelectedValue,
+                ObtenerDiaSeleccionado());
+            ExportacionExcel.Exportar(
+                this,
+                tabla,
+                "TurnosCompleto_" + DateTime.Now.ToString("yyyyMMdd_HHmm"),
+                new ExportacionExcel.Columna("Remito", "Remito"),
+                new ExportacionExcel.Columna("Cliente", "Cliente"),
+                new ExportacionExcel.Columna("Fantasia", "Fantasia"),
+                new ExportacionExcel.Columna("Direccion", "Direccion"),
+                new ExportacionExcel.Columna("Localidad", "Localidad"),
+                new ExportacionExcel.Columna("Provincia", "Provincia"),
+                new ExportacionExcel.Columna("Pedido", "Pedido"),
+                new ExportacionExcel.Columna("NroEntrega", "Nro Entrega"),
+                new ExportacionExcel.Columna("FechaOl", "Fecha_OL"),
+                new ExportacionExcel.Columna("FechaEntrega", "FechaEntrega"),
+                new ExportacionExcel.Columna("EstadoGuia", "EstadoGuia"),
+                new ExportacionExcel.Columna("EstadoTurno", "estado de turno"),
+                new ExportacionExcel.Columna("Turno", "turno"),
+                new ExportacionExcel.Columna("Horario", "horario"),
+                new ExportacionExcel.Columna("Analista", "analista"),
+                new ExportacionExcel.Columna("CantidadReturnados", "Returnados"));
+        }
+
+        protected void btnExportarHistorial_Click(object sender, EventArgs e)
+        {
+            if (!PuedeReturnar() || !CoincidePasswordHistorial(txtPasswordHistorial.Text))
+            {
+                MostrarMensaje("Contraseña incorrecta o usuario sin permisos.", false);
+                return;
+            }
+            int cicloId;
+            if (!int.TryParse(ddlCiclo.SelectedValue, out cicloId))
+            {
+                MostrarMensaje("Seleccione un ciclo.", false);
+                return;
+            }
+            DataTable tabla = turnoNegocio.ListarHistorialReturnados(
+                cicloId, ddlAnalista.SelectedValue, ddlEstado.SelectedValue,
+                ObtenerDiaSeleccionado(),
+                txtBuscarApmReturnado.Text);
+            ExportacionExcel.Exportar(this, tabla,
+                "HistorialReturnados_" + DateTime.Now.ToString("yyyyMMdd_HHmm"),
+                new ExportacionExcel.Columna("FechaModificacion", "Fecha y hora modificación"),
+                new ExportacionExcel.Columna("EstadoTurno", "Estado de turno"),
+                new ExportacionExcel.Columna("Analista", "Analista"),
+                new ExportacionExcel.Columna("ClienteCodigo", "Cliente"),
+                new ExportacionExcel.Columna("Fantasia", "APM"),
+                new ExportacionExcel.Columna("Provincia", "Provincia"),
+                new ExportacionExcel.Columna("Localidad", "Localidad"),
+                new ExportacionExcel.Columna("FrecuenciaEntrega", "Frecuencia"),
+                new ExportacionExcel.Columna("Remito", "Remito"),
+                new ExportacionExcel.Columna("NumeroPedido", "Pedido"),
+                new ExportacionExcel.Columna("NumeroEntrega", "Nro Entrega"),
+                new ExportacionExcel.Columna("FechaPlanificada", "Día planificado"),
+                new ExportacionExcel.Columna("FechaTurnoAnterior", "Turno anterior"),
+                new ExportacionExcel.Columna("FechaTurnoNueva", "Turno nuevo"),
+                new ExportacionExcel.Columna("HorarioAnterior", "Horario anterior"),
+                new ExportacionExcel.Columna("HorarioNuevo", "Horario nuevo"),
+                new ExportacionExcel.Columna("Observacion", "Observación"),
+                new ExportacionExcel.Columna("NumeroReturnado", "Nro Returnado"));
         }
 
         private void CargarProgramas()
@@ -270,6 +500,27 @@ namespace SeguimientoCiclos
             ddlDia.Items.Insert(0, new ListItem("Todos", string.Empty));
         }
 
+        private void CargarApmsReturnables()
+        {
+            if (!PuedeReturnar()) return;
+
+            int cicloId;
+            int.TryParse(ddlCiclo.SelectedValue, out cicloId);
+            string seleccionado = ddlApmReturnado.SelectedValue;
+            DataTable tabla = turnoNegocio.ListarApmsReturnables(cicloId);
+            tabla.Columns.Add("Descripcion", typeof(string));
+            foreach (DataRow fila in tabla.Rows)
+                fila["Descripcion"] = Convert.ToString(fila["Fantasia"]) +
+                    " (" + Convert.ToString(fila["ClienteCodigo"]) + ")";
+
+            ddlApmReturnado.DataSource = tabla;
+            ddlApmReturnado.DataTextField = "Descripcion";
+            ddlApmReturnado.DataValueField = "ClienteCodigo";
+            ddlApmReturnado.DataBind();
+            ddlApmReturnado.Items.Insert(0, new ListItem("Seleccione...", string.Empty));
+            SeleccionarSiExiste(ddlApmReturnado, seleccionado);
+        }
+
         private void CargarGrilla()
         {
             int cicloId;
@@ -279,6 +530,8 @@ namespace SeguimientoCiclos
                 gvTurnos.DataBind();
                 ActualizarIndicadores(null);
                 btnExportar.Enabled = false;
+                btnExportarCompleto.Enabled = false;
+                btnReturnar.Enabled = false;
                 return;
             }
 
@@ -293,6 +546,8 @@ namespace SeguimientoCiclos
                 gvTurnos.DataBind();
                 ActualizarIndicadores(turnos);
                 btnExportar.Enabled = true;
+                btnExportarCompleto.Enabled = true;
+                btnReturnar.Enabled = PuedeReturnar();
             }
             catch (SqlException)
             {
@@ -387,6 +642,44 @@ namespace SeguimientoCiclos
                     ? "notificacion-turnos-datos notificacion-turnos-exito"
                     : "notificacion-turnos-datos notificacion-turnos-error";
             lblMensaje.Text = Server.HtmlEncode(mensaje);
+        }
+
+        private bool PuedeReturnar()
+        {
+            return Request.IsAuthenticated && Context.User != null &&
+                   (Context.User.IsInRole("Administrador") ||
+                    Context.User.IsInRole("Customer"));
+        }
+
+        private void ConfigurarBotonReturnar()
+        {
+            if (btnReturnar == null) return;
+            bool confirmando = !string.IsNullOrWhiteSpace(ApmReturnadoActivo);
+            btnReturnar.Text = confirmando ? "Confirmar returnado" : "Returnar";
+            btnReturnar.CssClass = confirmando
+                ? "btn btn-danger w-100"
+                : "btn btn-warning w-100";
+            btnReturnar.OnClientClick = confirmando
+                ? "return confirm('¿Está seguro de confirmar el returnado? El turno volverá a quedar bloqueado.');"
+                : "return confirm('¿Desea habilitar temporalmente el APM seleccionado para modificar su turno?');";
+        }
+
+        private static bool CoincidePasswordHistorial(string password)
+        {
+            string esperado = ConfigurationManager.AppSettings[
+                "Seguridad.Returnados.PasswordHash"] ?? string.Empty;
+            using (SHA256 sha = SHA256.Create())
+            {
+                byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(password ?? string.Empty));
+                var texto = new StringBuilder(hash.Length * 2);
+                foreach (byte valor in hash) texto.Append(valor.ToString("x2"));
+                byte[] izquierda = Encoding.UTF8.GetBytes(texto.ToString());
+                byte[] derecha = Encoding.UTF8.GetBytes(esperado);
+                if (izquierda.Length != derecha.Length) return false;
+                int diferencia = 0;
+                for (int i = 0; i < izquierda.Length; i++) diferencia |= izquierda[i] ^ derecha[i];
+                return diferencia == 0;
+            }
         }
 
         private static void SeleccionarSiExiste(

@@ -37,7 +37,6 @@ namespace SeguimientoCiclos.Negocio
             int filas;
             IList<Pedido> pedidos = Leer(archivo, out filas);
             if (pedidos.Count == 0) throw new InvalidOperationException("El archivo no contiene pedidos.");
-            VincularPedidosConPadron(cicloId, pedidos);
             ValidarApmsConfigurados(cicloId, pedidos);
             return pedidoDatos.GuardarImportacion(
                 cicloId,
@@ -69,7 +68,6 @@ namespace SeguimientoCiclos.Negocio
             archivo.Position = 0;
             int filas;
             IList<Pedido> pedidos = LeerAustral(archivo, out filas);
-            VincularPedidosConPadron(cicloId, pedidos);
             ValidarApmsConfigurados(cicloId, pedidos);
             ResultadoImportacion resultado = pedidoDatos.GuardarImportacion(
                 cicloId,
@@ -81,41 +79,6 @@ namespace SeguimientoCiclos.Negocio
                 usuario: usuario);
             resultado.PedidosFueraPlanificacion = 0;
             return resultado;
-        }
-
-        private void VincularPedidosConPadron(
-            int cicloId,
-            IEnumerable<Pedido> pedidos)
-        {
-            IDictionary<string, string> padron =
-                pedidoDatos.ListarClientesYFantasiasDelCiclo(cicloId);
-            ISet<string> clientesPlanificados = new HashSet<string>(
-                padron.Keys, StringComparer.OrdinalIgnoreCase);
-            IDictionary<string, string> clientesPorFantasia =
-                CrearIndiceClientesPorFantasia(padron);
-
-            foreach (Pedido pedido in pedidos)
-            {
-                string codigo = (pedido.ClienteCodigo ?? string.Empty).Trim();
-                string fantasiaDelCodigo;
-                if (clientesPlanificados.Contains(codigo) &&
-                    padron.TryGetValue(codigo, out fantasiaDelCodigo) &&
-                    (string.IsNullOrWhiteSpace(pedido.Fantasia) ||
-                     ClaveFantasiaAustral(pedido.Fantasia) ==
-                     ClaveFantasiaAustral(fantasiaDelCodigo)))
-                    continue;
-
-                string clientePlanificado;
-                if (clientesPorFantasia.TryGetValue(
-                    ClaveFantasiaAustral(pedido.Fantasia),
-                    out clientePlanificado))
-                {
-                    // Algunas bajadas pueden traer un código distinto al de
-                    // la planificación. Si el nombre identifica un APM de
-                    // forma única, se conserva el código del ciclo.
-                    pedido.ClienteCodigo = clientePlanificado;
-                }
-            }
         }
 
         private void ValidarApmsConfigurados(int cicloId, IEnumerable<Pedido> pedidos)
@@ -130,9 +93,9 @@ namespace SeguimientoCiclos.Negocio
                 .ToArray();
             if (faltantes.Length > 0)
                 throw new InvalidOperationException(
-                    "La receta contiene APM que no pertenecen a la planificación del ciclo: " +
+                    "La receta contiene códigos de cliente que no pertenecen a la planificación del ciclo: " +
                     string.Join(", ", faltantes) +
-                    ". Agréguelos primero en Planificación y luego vuelva a cargar el archivo.");
+                    ". Cada APM debe vincularse por su código de cliente; corríjalos en Planificación o en la receta y vuelva a cargar el archivo.");
         }
 
         private static bool CoincideConPadron(
@@ -141,18 +104,19 @@ namespace SeguimientoCiclos.Negocio
         {
             string codigo = (pedido.ClienteCodigo ?? string.Empty).Trim();
             string fantasiaPlanificada;
-            if (!padron.TryGetValue(codigo, out fantasiaPlanificada))
+            if (codigo.Length == 0 ||
+                !padron.TryGetValue(codigo, out fantasiaPlanificada))
                 return false;
 
-            // El código identifica al APM. Si la receta además informa una
-            // fantasía, debe corresponder a la que fue cargada en ese ciclo;
-            // así no se incorpora un APM nuevo por error bajo un código usado.
+            // El código es la identidad del APM, pero también debe pertenecer
+            // a la fantasía informada. Una fantasía puede repetirse con códigos
+            // distintos; lo que nunca se permite es usar el código de otro APM.
             if (string.IsNullOrWhiteSpace(pedido.Fantasia) ||
                 string.IsNullOrWhiteSpace(fantasiaPlanificada))
                 return true;
 
-            return ClaveFantasiaAustral(pedido.Fantasia) ==
-                   ClaveFantasiaAustral(fantasiaPlanificada);
+            return ClaveFantasia(pedido.Fantasia) ==
+                   ClaveFantasia(fantasiaPlanificada);
         }
 
         private static string DescripcionApm(Pedido pedido)
@@ -162,25 +126,6 @@ namespace SeguimientoCiclos.Negocio
             return fantasia.Length == 0 ? codigo : fantasia + " (" + codigo + ")";
         }
 
-        private static IDictionary<string, string> CrearIndiceClientesPorFantasia(
-            IDictionary<string, string> padron)
-        {
-            return padron
-                .Select(x => new
-                {
-                    Cliente = x.Key,
-                    Clave = ClaveFantasiaAustral(x.Value)
-                })
-                .Where(x => x.Cliente.Length > 0 && x.Clave.Length > 0)
-                .GroupBy(x => x.Clave, StringComparer.OrdinalIgnoreCase)
-                // El nombre es respaldo únicamente si identifica a un APM.
-                .Where(x => x.Count() == 1)
-                .ToDictionary(
-                    x => x.Key,
-                    x => x.First().Cliente,
-                    StringComparer.OrdinalIgnoreCase);
-        }
-
         public System.Data.DataTable ListarSeguimiento(
             int cicloId,
             int? diaPlanificado,
@@ -188,7 +133,8 @@ namespace SeguimientoCiclos.Negocio
             string filtroEntrega,
             string numeroPedido,
             string numeroGuia,
-            string filtroGuiaGestionada)
+            string filtroGuiaGestionada,
+            string filtroApm = null)
         {
             if (cicloId <= 0)
             {
@@ -208,7 +154,8 @@ namespace SeguimientoCiclos.Negocio
                 filtroEntrega,
                 numeroPedido,
                 numeroGuia,
-                filtroGuiaGestionada);
+                filtroGuiaGestionada,
+                filtroApm);
         }
 
         public int ObtenerUltimoCicloConPedidos(int programaId)
@@ -664,21 +611,6 @@ namespace SeguimientoCiclos.Negocio
                 .ToUpperInvariant();
         }
 
-        private static string ClaveFantasiaAustral(string valor)
-        {
-            string sinAcentos = new string((valor ?? string.Empty)
-                .Normalize(NormalizationForm.FormD)
-                .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) !=
-                    UnicodeCategory.NonSpacingMark)
-                .ToArray());
-            return string.Join(" ", Regex.Matches(
-                    sinAcentos.ToUpperInvariant(), @"[A-Z0-9]+")
-                .Cast<Match>()
-                .Select(x => x.Value)
-                .Distinct()
-                .OrderBy(x => x));
-        }
-
         private static string Valor(string[] valores, int indice)
         {
             return valores != null && indice >= 0 && indice < valores.Length
@@ -693,6 +625,21 @@ namespace SeguimientoCiclos.Negocio
 
             numero = numero.TrimStart('0');
             return numero.Length == 0 ? "0" : numero;
+        }
+
+        private static string ClaveFantasia(string valor)
+        {
+            string sinAcentos = new string((valor ?? string.Empty)
+                .Normalize(NormalizationForm.FormD)
+                .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) !=
+                    UnicodeCategory.NonSpacingMark)
+                .ToArray());
+            return string.Join(" ", Regex.Matches(
+                    sinAcentos.ToUpperInvariant(), @"[A-Z0-9]+")
+                .Cast<Match>()
+                .Select(x => x.Value)
+                .Distinct()
+                .OrderBy(x => x));
         }
 
         private static string ClavePedidoCliente(string numeroPedido, string cliente)

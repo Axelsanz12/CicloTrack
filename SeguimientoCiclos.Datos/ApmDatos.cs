@@ -39,12 +39,15 @@ namespace SeguimientoCiclos.Datos
                 FROM dbo.CicloApm CA
                 LEFT JOIN dbo.Pedidos P ON P.CicloApmId = CA.Id
                 WHERE CA.CicloId = @CicloId
-                  AND (@FiltroApm = N'' OR CA.Fantasia LIKE N'%' + @FiltroApm + N'%')
+                  AND (@FiltroApm = N''
+                       OR CA.Fantasia LIKE N'%' + @FiltroApm + N'%'
+                       OR CA.ClienteCodigo LIKE N'%' + @FiltroApm + N'%')
                 GROUP BY CA.Id, CA.DiaPreparacion, CA.Fantasia, CA.ClienteCodigo,
                          CA.CodigoPostal, CA.Provincia, CA.Localidad,
                          CA.TiempoEntregaHoras, CA.FrecuenciaEntrega, CA.Analista,
                          CA.PrioridadManual, CA.DiaPlanificadoManual
-                ORDER BY ISNULL(CA.PrioridadManual, 0) DESC, CA.Fantasia;";
+                ORDER BY ISNULL(CA.PrioridadManual, 0) DESC,
+                         CA.Fantasia, CA.ClienteCodigo;";
 
             return accesoDatos.EjecutarConsulta(consulta,
                 new SqlParameter("@CicloId", SqlDbType.Int) { Value = cicloId },

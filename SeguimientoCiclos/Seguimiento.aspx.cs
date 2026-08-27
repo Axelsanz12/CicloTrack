@@ -16,6 +16,7 @@ namespace SeguimientoCiclos
         // en codificación ANSI.
         protected Panel pnlModoReplanificacion;
         protected DropDownList ddlModoReplanificacion;
+        protected TextBox txtFiltroApm;
 
         private const string ClaveCicloSeleccionado = "CicloSeleccionadoId";
         private const string ClaveProgramaSeleccionado = "ProgramaSeleccionadoId";
@@ -87,6 +88,7 @@ namespace SeguimientoCiclos
             ddlGuiaGestionada.SelectedIndex = 0;
             txtNumeroPedido.Text = string.Empty;
             txtNumeroGuia.Text = string.Empty;
+            txtFiltroApm.Text = string.Empty;
             ReiniciarPaginacion();
             CargarGrilla();
             CargarUltimaActualizacion();
@@ -223,7 +225,8 @@ namespace SeguimientoCiclos
                 ddlEntrega.SelectedValue,
                 txtNumeroPedido.Text,
                 txtNumeroGuia.Text,
-                ddlGuiaGestionada.SelectedValue);
+                ddlGuiaGestionada.SelectedValue,
+                txtFiltroApm.Text);
             tabla = OcultarApmSinPedidoAustral(tabla);
 
             List<ExportacionExcel.Columna> columnas =
@@ -411,7 +414,8 @@ namespace SeguimientoCiclos
                     ddlEntrega.SelectedValue,
                     txtNumeroPedido.Text,
                     txtNumeroGuia.Text,
-                    ddlGuiaGestionada.SelectedValue);
+                    ddlGuiaGestionada.SelectedValue,
+                    txtFiltroApm.Text);
                 seguimiento = OcultarApmSinPedidoAustral(seguimiento);
 
                 gvSeguimiento.DataSource = seguimiento;
